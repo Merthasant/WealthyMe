@@ -88,20 +88,8 @@ const accessMiddleware = {
       req.role = accessDecoded.role;
     } catch (err) {
       if (err instanceof jwt.TokenExpiredError) {
-        const newAccessToken = authService.createAccessToken(
-          refreshDecoded.id,
-          refreshDecoded.role,
-        );
-        log.info(
-          { userId: refreshDecoded.id, role: refreshDecoded.role },
-          "Creating new access token using refresh token",
-        );
-        if (!newAccessToken)
-          return responseUtils.error(res, 500, "failed to generate token!");
-        res.setHeader("x-new-access-token", `Bearer ${newAccessToken}`);
-        req.userId = refreshDecoded.id;
-        req.role = refreshDecoded.role;
-        return next();
+        log.info({ accessToken }, "Access token has expired");
+        return responseUtils.error(res, 401, "access token is expired!");
       }
       return catchAllErrors(res, err);
     }
