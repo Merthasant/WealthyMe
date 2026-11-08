@@ -136,43 +136,55 @@ const authController = {
     if (!refreshToken)
       return responseUtils.error(res, 400, "refresh token is required!");
     const device = req.headers["user-agent"] ?? "unknown";
-    // get refresh token in store
-    const storedToken = await authService.getRefreshToken(refreshToken, device);
-    if (!storedToken) {
-      res.clearCookie("refreshToken");
-      return responseUtils.error(
-        res,
-        404,
-        "refresh token not found! or different device",
-      );
-    }
-    log.info({ storedToken }, "Stored refresh token retrieved for validation");
-    const now = Math.floor(Date.now() / 1000); // date in unix
-
-    if (storedToken.expiredAt < now) {
-      authService.revokedRefreshToken(refreshToken);
-      res.clearCookie("refreshToken");
-      log.warn({ storedToken }, "Refresh token has expired and is revoked");
-      return responseUtils.error(
-        res,
-        401,
-        "unauthorized!, refresh token is expired!",
-      );
-    }
-    // verify refresh token is revoked
     try {
-      authService.verifyRefreshToken(refreshToken);
-    } catch (err) {
-      if (err instanceof jwt.TokenExpiredError) {
-        authService.revokedRefreshToken(refreshToken);
+      // get refresh token in store
+      const storedToken = await authService.getRefreshToken(
+        refreshToken,
+        device,
+      );
+      if (!storedToken) {
         res.clearCookie("refreshToken");
-        log.warn({ refreshToken }, "Refresh token has expired and is revoked");
-        return responseUtils.error(res, 401, "refresh token expired!");
+        return responseUtils.error(
+          res,
+          404,
+          "refresh token not found! or different device",
+        );
       }
-      return catchAllErrors(res, err);
-    }
+      log.info(
+        { storedToken, userId: storedToken.userId },
+        "Stored refresh token retrieved for validation",
+      );
+      const now = Math.floor(Date.now() / 1000); // date in unix
 
-    try {
+      if (storedToken.expiredAt < now) {
+        await authService.revokedRefreshToken(refreshToken);
+        res.clearCookie("refreshToken");
+        log.warn(
+          { storedToken, userId: storedToken.userId },
+          "Refresh token has expired and is revoked",
+        );
+        return responseUtils.error(
+          res,
+          401,
+          "unauthorized!, refresh token is expired!",
+        );
+      }
+      // verify refresh token
+      try {
+        authService.verifyRefreshToken(refreshToken);
+      } catch (err) {
+        if (err instanceof jwt.TokenExpiredError) {
+          authService.revokedRefreshToken(refreshToken);
+          res.clearCookie("refreshToken");
+          log.warn(
+            { refreshToken },
+            "Refresh token has expired and is revoked",
+          );
+          return responseUtils.error(res, 401, "refresh token expired!");
+        }
+        return catchAllErrors(res, err);
+      }
+
       const findUser = await userService.findByIdExcPass(storedToken.userId);
       if (!findUser) {
         res.clearCookie("refreshToken");
