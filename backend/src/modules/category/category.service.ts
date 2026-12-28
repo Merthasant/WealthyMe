@@ -5,21 +5,41 @@ import {
   UpdateCategoryDTO,
 } from "@/lib/types/category.type";
 import { CategoryOptionParams } from "@/lib/types/params.type";
-import { NotFoundError } from "@/lib/utils/error.utils";
+import { ConflictError, NotFoundError } from "@/lib/utils/error.utils";
+import { createLogger } from "@/lib/utils/log.utils";
 import validationUtils from "@/lib/utils/validation.utils";
 
-const categorySelect: Prisma.categorySelect = {
+const categorySelect: Prisma.CategorySelect = {
   id: true,
   name: true,
   type: true,
+  iconName: true,
+  colorName: true,
   createdAt: true,
   updatedAt: true,
+};
+
+const log = createLogger({ service: "category-service" });
+
+// nama category harus unik per user
+const validateUniqueName = async (
+  tx: Pick<typeof prisma, "category">,
+  name: string,
+  userId: string,
+  excludeId?: string,
+) => {
+  const existing = await tx.category.findFirst({
+    where: { name, userId, ...(excludeId && { id: { not: excludeId } }) },
+    select: { id: true },
+  });
+  if (existing) throw new ConflictError("category name is exist!");
 };
 
 const categoryService = {
   // find by user id
   async findByUserId(option: CategoryOptionParams, userId: string) {
     validationUtils.requiredValue(userId, "user id");
+    log.info({ option, userId }, "find all category with options");
     const {
       page = 1,
       limit = 50,
@@ -31,43 +51,30 @@ const categoryService = {
 
     const skip = (page - 1) * limit;
     return await prisma.$transaction(async (tx) => {
-      const where: Prisma.categoryWhereInput = { userId };
-      if (search) {
-        if (type !== "all") {
-          where.OR = [
-            { name: { contains: search, mode: "insensitive" } },
-            { type: { equals: type } },
-          ];
-        } else {
-          where.OR = [{ name: { contains: search, mode: "insensitive" } }];
-        }
-      }
+      const where: Prisma.CategoryWhereInput = {
+        userId,
+        ...(type !== "all" && { type }),
+        ...(search && { name: { contains: search, mode: "insensitive" } }),
+      };
 
-      const [userData, total] = await tx.$transaction([
-        tx.user.findUnique({
-          where: { id: userId },
-          select: {
-            id: true,
-            categories: {
-              where,
-              skip,
-              take: limit,
-              orderBy: [
-                {
-                  [sortBy]: sortOrder,
-                },
-                { id: sortOrder },
-              ],
-              select: categorySelect,
-            },
+      const userData = await tx.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          categories: {
+            where,
+            skip,
+            take: limit,
+            orderBy: [{ [sortBy]: sortOrder }, { id: sortOrder }],
+            select: categorySelect,
           },
-        }),
-        tx.category.count({ where }),
-      ]);
+        },
+      });
       // validation user
       if (!userData) throw new NotFoundError("user not found!");
 
       const categoryData = userData.categories;
+      const total = await tx.category.count({ where });
 
       return {
         data: categoryData,
@@ -110,6 +117,7 @@ const categoryService = {
   async create(dto: CreateCategoryDTO, userId: string) {
     validationUtils.requiredValue(userId, "user id");
     validationUtils.isTransactionType(dto.type);
+    log.info({ dto, userId }, "create category");
 
     return await prisma.$transaction(async (tx) => {
       // get user
@@ -121,6 +129,8 @@ const categoryService = {
       });
       // validation user
       if (!userData) throw new NotFoundError("user not found!");
+
+      await validateUniqueName(tx, dto.name, userId);
 
       return await tx.category.create({
         data: { ...dto, user: { connect: { id: userId } } },
@@ -134,6 +144,8 @@ const categoryService = {
     validationUtils.requiredValue(id, "id");
     validationUtils.requiredValue(userId, "user id");
     if (dto.type !== undefined) validationUtils.isTransactionType(dto.type);
+    log.info({ dto, categoryId: id, userId }, "update category");
+
     return await prisma.$transaction(async (tx) => {
       // get user dan category milik user
       const userData = await tx.user.findUnique({
@@ -150,9 +162,14 @@ const categoryService = {
       const categoryData = userData.categories[0];
       if (!categoryData) throw new NotFoundError("category not found!");
 
-      const container: Prisma.categoryUpdateInput = {
+      if (dto.name !== undefined)
+        await validateUniqueName(tx, dto.name, userId, id);
+
+      const container: Prisma.CategoryUpdateInput = {
         ...(dto.name !== undefined && { name: dto.name }),
         ...(dto.type !== undefined && { type: dto.type }),
+        ...(dto.iconName !== undefined && { iconName: dto.iconName }),
+        ...(dto.colorName !== undefined && { colorName: dto.colorName }),
       };
 
       return await tx.category.update({
@@ -167,6 +184,7 @@ const categoryService = {
   async deleteById(id: string, userId: string) {
     validationUtils.requiredValue(id, "id");
     validationUtils.requiredValue(userId, "user id");
+    log.info({ categoryId: id, userId }, "delete category");
 
     return await prisma.$transaction(async (tx) => {
       // get user dan category milik user

@@ -60,8 +60,9 @@ const categoryController = {
 
   // create category
   async createCategory(req: Request, res: Response) {
-    const { name, type } = req.validatedBody as CreateCategoryDTO;
-    if (!name || !type)
+    const { name, type, iconName, colorName } =
+      req.validatedBody as CreateCategoryDTO;
+    if (!name || !type || !iconName || !colorName)
       return responseUtils.error(res, 400, "all data is required!");
     const userId = req.userId;
     if (!userId)
@@ -71,7 +72,10 @@ const categoryController = {
         "user id is required!,unauthorized!",
       );
     try {
-      const dto = await categoryService.create({ name, type }, userId);
+      const dto = await categoryService.create(
+        { name, type, iconName, colorName },
+        userId,
+      );
       return responseUtils.success(
         res,
         201,
@@ -85,8 +89,9 @@ const categoryController = {
 
   // update category
   async updateCategory(req: Request, res: Response) {
-    const { name, type } = req.validatedBody as UpdateCategoryDTO;
-    if (!name && !type)
+    const { name, type, iconName, colorName } =
+      req.validatedBody as UpdateCategoryDTO;
+    if (!name && !type && !iconName && !colorName)
       return responseUtils.error(res, 400, "one data must be required!");
     const id = req.params.id;
     if (!id) return responseUtils.error(res, 400, "category id is required!");
@@ -99,7 +104,7 @@ const categoryController = {
       );
     try {
       const dto = await categoryService.updateById(
-        { name, type },
+        { name, type, iconName, colorName },
         id.toString(),
         userId,
       );
