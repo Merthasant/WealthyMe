@@ -8,15 +8,18 @@ export const createAccountSchema = z.object({
     message:
       "account type must be either 'cash', 'e_wallet', 'bank' or 'investment'",
   }),
-  currency_code: z.enum(["IDR", "USD", "SGD", "EUR"], {
+  currencyCode: z.enum(["IDR", "USD", "SGD", "EUR"], {
     message: "currency code must be either 'IDR','USD','SGD' or 'EUR'",
   }),
-  balance: z.coerce.number().default(0),
+  colorName: z
+    .string({ message: "color name is required" })
+    .min(2, { message: "color name must be at least 2 characters" }),
+  initialBalance: z.coerce.bigint({ message: "initialBalance is required" }),
 });
 
 export const updateAccountSchema = createAccountSchema
   .extend({
-    balance: z.coerce.number().optional(),
+    initialBalance: z.coerce.bigint().optional(),
   })
   .partial();
 

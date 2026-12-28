@@ -1,19 +1,53 @@
-import { Prisma } from "@/generated/prisma/browser";
+import { currencyType, Prisma } from "@/generated/prisma/browser";
 import { prisma } from "@/lib/prisma";
 import { CreateAccountDTO, UpdateAccountDTO } from "@/lib/types/account.type";
 import { AccountOptionParams } from "@/lib/types/params.type";
+import {
+  calculateAccountBalance,
+  TransactionSumRows,
+} from "@/lib/utils/calculate.utils";
 import { convertCurrency } from "@/lib/utils/currency.utils";
 import { NotFoundError } from "@/lib/utils/error.utils";
+import { createLogger } from "@/lib/utils/log.utils";
 import validationUtils from "@/lib/utils/validation.utils";
 
-const accountSelect: Prisma.accountSelect = {
+const accountSelect: Prisma.AccountSelect = {
   id: true,
   name: true,
-  balance: true,
+  initialBalance: true,
   type: true,
-  currency_code: true,
+  currencyCode: true,
+  colorName: true,
   createdAt: true,
   updatedAt: true,
+};
+
+const log = createLogger({ service: "account-service" });
+
+// disamakan ke IDR dulu, karena currency tiap account bisa berbeda
+const sortByBalance = <
+  T extends { id: string; balance: bigint; currencyCode: currencyType },
+>(
+  accounts: T[],
+  sortOrder: "asc" | "desc",
+): T[] => {
+  const direction = sortOrder === "asc" ? 1 : -1;
+
+  return accounts
+    .map((account) => ({
+      account,
+      balanceInIdr: convertCurrency(
+        account.balance,
+        account.currencyCode,
+        "IDR",
+      ),
+    }))
+    .sort((a, b) => {
+      if (a.balanceInIdr !== b.balanceInIdr)
+        return a.balanceInIdr < b.balanceInIdr ? -direction : direction;
+      return a.account.id < b.account.id ? -direction : direction;
+    })
+    .map(({ account }) => account);
 };
 
 const accountService = {
@@ -21,6 +55,8 @@ const accountService = {
   async findById(id: string, userId: string) {
     validationUtils.requiredValue(id, "id");
     validationUtils.requiredValue(userId, "user id");
+
+    log.info({ accountId: id, userId }, "find account by id");
 
     return await prisma.$transaction(async (tx) => {
       // get user dan account dengan 1 query
@@ -34,18 +70,31 @@ const accountService = {
       // validation user
       if (!userData) throw new NotFoundError("user not found!");
 
-      // validation account
       const accountData = userData.accounts[0];
+      // validation account
       if (!accountData)
         throw new NotFoundError("account on this user is not found!");
 
-      return accountData;
+      const accountAmountTypeSum = await tx.transaction.groupBy({
+        by: ["type", "currencyCode"],
+        where: { accountId: id, deletedAt: null },
+        _sum: { amount: true },
+      });
+
+      const accountWithBalance = {
+        ...accountData,
+        balance: calculateAccountBalance(accountData, accountAmountTypeSum),
+      };
+
+      log.info({ accountId: id, userId }, "account found by id");
+      return accountWithBalance;
     });
   },
 
   // find all
   async findAll(options: AccountOptionParams, userId: string) {
     validationUtils.requiredValue(userId, "user id");
+    log.info({ userId, options }, "find all account with options");
     const {
       page = 1,
       limit = 10,
@@ -58,42 +107,71 @@ const accountService = {
     const skip = (page - 1) * limit;
 
     return await prisma.$transaction(async (tx) => {
-      const where: Prisma.accountWhereInput = { user: { id: userId } };
-      if (search) {
-        if (type !== "all")
-          where.OR = [
-            { name: { contains: search, mode: "insensitive" } },
-            { type: { equals: type } },
-          ];
-        else where.OR = [{ name: { contains: search, mode: "insensitive" } }];
-      } else {
-        if (type !== "all") where.OR = [{ type: { equals: type } }];
-      }
+      const where: Prisma.AccountWhereInput = {
+        userId,
+        ...(type !== "all" && { type }),
+        ...(search && { name: { contains: search, mode: "insensitive" } }),
+      };
 
-      const [userData, total] = await tx.$transaction([
-        tx.user.findUnique({
-          where: { id: userId },
-          select: {
-            id: true,
-            accounts: {
-              where,
+      // balance bukan column di db, jadi sort dan pagination nya dilakukan setelah dihitung
+      const isSortByBalance = sortBy === "balance";
+
+      const userData = await tx.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          accounts: {
+            where,
+            ...(!isSortByBalance && {
               skip,
               take: limit,
               orderBy: [{ [sortBy]: sortOrder }, { id: sortOrder }],
-              select: accountSelect,
-            },
+            }),
+            select: accountSelect,
           },
-        }),
-        tx.account.count({ where }),
-      ]);
+        },
+      });
 
       // validation user
       if (!userData) throw new NotFoundError("user not found!");
 
       const accountData = userData.accounts;
 
+      const total = await tx.account.count({ where });
+
+      const sums = await tx.transaction.groupBy({
+        by: ["accountId", "type", "currencyCode"],
+        where: {
+          accountId: { in: accountData.map((a) => a.id) },
+          deletedAt: null,
+        },
+        _sum: { amount: true },
+      });
+
+      // kelompokkan hasil sum per account
+      const sumsByAccount = new Map<string, TransactionSumRows[]>();
+
+      for (const row of sums) {
+        const rows = sumsByAccount.get(row.accountId) ?? [];
+        rows.push(row);
+        sumsByAccount.set(row.accountId, rows);
+      }
+
+      const container = accountData.map((account) => ({
+        ...account,
+        balance: calculateAccountBalance(
+          account,
+          sumsByAccount.get(account.id) ?? [],
+        ),
+      }));
+
+      const data = isSortByBalance
+        ? sortByBalance(container, sortOrder).slice(skip, skip + limit)
+        : container;
+
+      log.info({ userId, options }, "account found with options");
       return {
-        data: accountData,
+        data,
         meta: {
           total,
           page,
@@ -107,7 +185,8 @@ const accountService = {
   // create
   async create(dto: CreateAccountDTO, userId: string) {
     validationUtils.requiredValue(userId, "user id");
-    const { balance = 0, ...data } = dto;
+    const { initialBalance = 0n, ...data } = dto;
+    log.info({ userId, data }, "create account");
 
     return await prisma.$transaction(async (tx) => {
       // validation user
@@ -117,8 +196,13 @@ const accountService = {
       });
       if (!userData) throw new NotFoundError("user not found!");
 
+      log.info({ userId, data }, "account create");
       return await tx.account.create({
-        data: { ...data, balance, user: { connect: { id: userData.id } } },
+        data: {
+          ...data,
+          initialBalance,
+          user: { connect: { id: userData.id } },
+        },
         select: accountSelect,
       });
     });
@@ -128,6 +212,8 @@ const accountService = {
   async updateById(dto: UpdateAccountDTO, userId: string, id: string) {
     validationUtils.requiredValue(userId, "user id");
     validationUtils.requiredValue(id, "id");
+
+    log.info({ userId, dto }, "update account");
     return await prisma.$transaction(async (tx) => {
       // get user dan account dengan 1 query
       const userData = await tx.user.findUnique({
@@ -136,7 +222,7 @@ const accountService = {
           id: true,
           accounts: {
             where: { id },
-            select: { id: true, balance: true, currency_code: true },
+            select: { id: true, initialBalance: true, currencyCode: true },
           },
         },
       });
@@ -148,38 +234,31 @@ const accountService = {
       if (!accountData)
         throw new NotFoundError("account on this user is not found!");
 
-      const { balance: oldBalance, currency_code: oldCurrency } = accountData;
-
-      const effectiveBalance = dto.balance ?? oldBalance.toNumber();
-      const effectiveCurrency = dto.currency_code ?? oldCurrency;
-
-      let handleBalanceUpdate = false;
-      if (dto.balance !== undefined) handleBalanceUpdate = true;
-      let convertedBalance: number = effectiveBalance;
-      // jika balance tidak diupdate tapi currency_code diupdate, maka convert balance ke currency_code baru
-      if (dto.balance === undefined && dto.currency_code !== undefined)
-        if (effectiveCurrency !== oldCurrency) {
-          // hanya convert jika currency_code diupdate, jika balance diupdate maka diasumsikan balance sudah sesuai dengan currency_code yang diupdate
-          convertedBalance = convertCurrency(
-            effectiveBalance,
-            oldCurrency,
-            effectiveCurrency,
-          );
-          handleBalanceUpdate = true;
-        }
-
-      const container: Prisma.accountUpdateInput = {
+      const container: Prisma.AccountUpdateInput = {
         ...(dto.name !== undefined && { name: dto.name }),
         ...(dto.type !== undefined && { type: dto.type }),
-        ...(dto.currency_code !== undefined && {
-          currency_code: dto.currency_code,
+        ...(dto.colorName !== undefined && { colorName: dto.colorName }),
+        ...(dto.currencyCode !== undefined && {
+          currencyCode: dto.currencyCode,
         }),
-        ...(handleBalanceUpdate && { balance: convertedBalance }),
+        ...(dto.initialBalance !== undefined && {
+          initialBalance: dto.initialBalance,
+        }),
       };
 
+      // currency diganti tanpa initialBalance baru, maka initialBalance lama dikonversi ke currency baru
+      if (dto.currencyCode !== undefined && dto.initialBalance === undefined)
+        container.initialBalance = convertCurrency(
+          accountData.initialBalance,
+          accountData.currencyCode,
+          dto.currencyCode,
+        );
+
+      log.info({ userId, dto }, "account update");
       return await tx.account.update({
         where: { id: accountData.id, user: { id: userData.id } },
         data: container,
+        select: accountSelect,
       });
     });
   },
@@ -188,6 +267,7 @@ const accountService = {
   async deleteById(userId: string, id: string) {
     validationUtils.requiredValue(userId, "user id");
     validationUtils.requiredValue(id, "id");
+    log.info({ userId, accountId: id }, "delete account");
 
     return await prisma.$transaction(async (tx) => {
       // get user dan account dengan 1 query
@@ -206,8 +286,10 @@ const accountService = {
       if (!accountData)
         throw new NotFoundError("account on this user is not found!");
 
+      log.info({ userId, accountId: id }, "account delete");
       return await tx.account.delete({
         where: { id: accountData.id, user: { id: userData.id } },
+        select: accountSelect,
       });
     });
   },

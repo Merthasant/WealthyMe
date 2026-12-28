@@ -47,23 +47,19 @@ const accountController = {
 
   // create account
   async createAccount(req: Request, res: Response) {
-    const {
-      name,
-      type,
-      currency_code,
-      balance = 0,
-    } = req.validatedBody as CreateAccountDTO;
-    if (!name || !type || !currency_code)
+    const { name, type, currencyCode, colorName, initialBalance } =
+      req.validatedBody as CreateAccountDTO;
+    if (!name || !type || !currencyCode || !colorName)
       return responseUtils.error(
         res,
         400,
-        "name, account type and currency code is required!",
+        "name, account type, currency code and color name is required!",
       );
     const userId = req.userId;
     if (!userId) return responseUtils.error(res, 400, "user id is required!");
     try {
       const dto = await accountService.create(
-        { name, type, balance, currency_code },
+        { name, type, currencyCode, colorName, initialBalance },
         userId,
       );
       return responseUtils.success(
@@ -79,9 +75,16 @@ const accountController = {
 
   // update account
   async updateAccount(req: Request, res: Response) {
-    const { name, type, balance, currency_code } =
+    const { name, type, currencyCode, colorName, initialBalance } =
       req.validatedBody as UpdateAccountDTO;
-    if (!name && !type && !balance && !currency_code)
+    // initialBalance boleh 0, jadi yang dicek undefined nya
+    if (
+      !name &&
+      !type &&
+      !currencyCode &&
+      !colorName &&
+      initialBalance === undefined
+    )
       return responseUtils.error(res, 400, "one data must be required!");
     const id = req.params.id;
     const userId = req.userId;
@@ -89,7 +92,7 @@ const accountController = {
     if (!id) return responseUtils.error(res, 400, "id is required!");
     try {
       const dto = await accountService.updateById(
-        { name, type, balance, currency_code },
+        { name, type, currencyCode, colorName, initialBalance },
         userId,
         id.toString(),
       );
