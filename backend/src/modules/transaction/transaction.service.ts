@@ -1,4 +1,4 @@
-import { Prisma } from "@/generated/prisma/browser";
+import { currencyType, Prisma } from "@/generated/prisma/browser";
 import { prisma } from "@/lib/prisma";
 import {
   TransactionChartOptionParams,
@@ -11,40 +11,135 @@ import {
 import cloudinaryUtils from "@/lib/utils/cloudinary.utils";
 import { convertCurrency } from "@/lib/utils/currency.utils";
 import { NotFoundError } from "@/lib/utils/error.utils";
+import { createLogger } from "@/lib/utils/log.utils";
 import validationUtils from "@/lib/utils/validation.utils";
 
+const log = createLogger({ service: "transaction-service" });
+
+// semua waktu dalam milidetik, sama seperti createdAt dan updatedAt
 const defaultDate = (timeZone: string) => {
   const timezoneDate = new Date().toLocaleDateString("en-US", {
     timeZone,
   });
   const userDate = new Date(timezoneDate);
-  const oneWeekAgo = Math.floor(
-    (userDate.getTime() - 7 * 24 * 60 * 60 * 1000) / 1000,
-  );
+  const oneWeekAgo = userDate.getTime() - 7 * 24 * 60 * 60 * 1000;
 
-  const now = Math.floor(Date.now() / 1000);
-  return [oneWeekAgo, now];
+  return [oneWeekAgo, Date.now()];
 };
 
-const transactionSelect: Prisma.transactionSelect = {
+const transactionSelect: Prisma.TransactionSelect = {
   id: true,
   amount: true,
+  amountInIdr: true,
   category: { select: { name: true } },
   type: true,
   transactionAt: true,
   note: true,
-  currency_code: true,
+  currencyCode: true,
   receiptUrl: true,
   createdAt: true,
   updatedAt: true,
 };
 
+const toIdr = (amount: bigint, currencyCode: currencyType) =>
+  convertCurrency(amount, currencyCode, "IDR");
+
+// category harus milik user itu sendiri
+const validateCategory = async (
+  tx: Pick<typeof prisma, "category">,
+  categoryId: string,
+  userId: string,
+) => {
+  const categoryData = await tx.category.findUnique({
+    where: { id: categoryId, userId },
+    select: { id: true },
+  });
+  if (!categoryData) throw new NotFoundError("category not found!");
+};
+
+// ambil transaction, sekalian memastikan account dan transaction nya milik user
+const findOwnedTransaction = async (
+  tx: Pick<typeof prisma, "user">,
+  id: string,
+  accountId: string,
+  userId: string,
+) => {
+  // existing user, account dan transaction dengan 1 query
+  const userData = await tx.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      accounts: {
+        where: { id: accountId },
+        select: {
+          id: true,
+          transactions: {
+            where: { id },
+            select: {
+              id: true,
+              amount: true,
+              currencyCode: true,
+              deletedAt: true,
+              receiptPublicId: true,
+            },
+          },
+        },
+      },
+    },
+  });
+  // validation user
+  if (!userData) throw new NotFoundError("user not found!");
+
+  // validation account
+  const accountData = userData.accounts[0];
+  if (!accountData)
+    throw new NotFoundError("account on this user is not found!");
+
+  // validation transaction
+  const transactionData = accountData.transactions[0];
+  if (!transactionData)
+    throw new NotFoundError("transaction on this account is not found!");
+
+  return transactionData;
+};
+
+// validasi user dan account, lalu ambil timezone untuk default tanggal
+const findUserTimezone = async (
+  tx: Pick<typeof prisma, "user">,
+  accountId: string,
+  userId: string,
+) => {
+  // existing user, profile dan account dengan 1 query
+  const userData = await tx.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      profile: { where: { userId }, select: { timezone: true } },
+      accounts: { where: { id: accountId }, select: { id: true } },
+    },
+  });
+  // validation user
+  if (!userData) throw new NotFoundError("user not found!");
+
+  // validation profile
+  if (!userData.profile)
+    throw new NotFoundError("this user don't have a profile!");
+
+  // validation account
+  if (!userData.accounts[0])
+    throw new NotFoundError("account on this user is not found!");
+
+  return userData.profile.timezone;
+};
+
+// balance account tidak diupdate di sini, karena dihitung dari transaction di account service
 const transactionService = {
   // find by id
   async findById(id: string, accountId: string, userId: string) {
     validationUtils.requiredValue(id, "id");
     validationUtils.requiredValue(accountId, "account id");
     validationUtils.requiredValue(userId, "user id");
+    log.info({ transactionId: id, accountId, userId }, "find transaction");
 
     const transactionData = await prisma.transaction.findUnique({
       where: {
@@ -64,32 +159,13 @@ const transactionService = {
     accountId: string,
     userId: string,
   ) {
+    validationUtils.requiredValue(userId, "user id");
+    validationUtils.requiredValue(accountId, "account id");
+    log.info({ option, accountId, userId }, "find transactions for datatable");
+
     return await prisma.$transaction(async (tx) => {
-      // existing user, profile dan account dengan 1 query
-      const userData = await tx.user.findUnique({
-        where: {
-          id: userId,
-        },
-        select: {
-          id: true,
-          profile: { where: { userId }, select: { timezone: true } },
-          accounts: { where: { id: accountId }, select: { id: true } },
-        },
-      });
-      // validtaion user
-      if (!userData) throw new NotFoundError("user not found!");
-
-      // validation profile
-      const profileData = userData.profile;
-      if (!profileData)
-        throw new NotFoundError("this user don't have a profile!");
-
-      // validation account
-      const accountData = userData.accounts[0];
-      if (!accountData)
-        throw new NotFoundError("account on this user is not found!");
-
-      const [oneWeekAgo, now] = defaultDate(profileData.timezone);
+      const timezone = await findUserTimezone(tx, accountId, userId);
+      const [oneWeekAgo, now] = defaultDate(timezone);
 
       const {
         page = 1,
@@ -104,7 +180,8 @@ const transactionService = {
 
       const skip = (page - 1) * limit;
 
-      const where: Prisma.transactionWhereInput = {
+      const where: Prisma.TransactionWhereInput = {
+        userId,
         accountId,
         deletedAt: null,
         transactionAt: { gte: from_date, lte: to_date },
@@ -114,16 +191,17 @@ const transactionService = {
         }),
       };
 
-      const [transactionData, total] = await tx.$transaction([
-        tx.transaction.findMany({
-          select: transactionSelect,
-          where,
-          skip,
-          take: limit,
-          orderBy: [{ [sortBy]: sortOrder }, { id: sortOrder }],
-        }),
-        tx.transaction.count({ where }),
-      ]);
+      // currency tiap transaction bisa berbeda, jadi sort amount memakai nilai IDR nya
+      const sortColumn = sortBy === "amount" ? "amountInIdr" : sortBy;
+
+      const transactionData = await tx.transaction.findMany({
+        select: transactionSelect,
+        where,
+        skip,
+        take: limit,
+        orderBy: [{ [sortColumn]: sortOrder }, { id: sortOrder }],
+      });
+      const total = await tx.transaction.count({ where });
 
       return {
         data: transactionData,
@@ -140,53 +218,30 @@ const transactionService = {
   ) {
     validationUtils.requiredValue(userId, "user id");
     validationUtils.requiredValue(accountId, "account id");
+    log.info({ option, accountId, userId }, "find transactions for chart");
+
     return await prisma.$transaction(async (tx) => {
-      // existing user, profile dan account dengan 1 query
-      const userData = await tx.user.findUnique({
-        where: {
-          id: userId,
-        },
-        select: {
-          id: true,
-          profile: { where: { userId }, select: { timezone: true } },
-          accounts: { where: { id: accountId }, select: { id: true } },
-        },
-      });
-      // validtaion user
-      if (!userData) throw new NotFoundError("user not found!");
+      const timezone = await findUserTimezone(tx, accountId, userId);
+      const [oneWeekAgo, now] = defaultDate(timezone);
 
-      // validation profile
-      const profileData = userData.profile;
-      if (!profileData)
-        throw new NotFoundError("this user don't have a profile!");
-
-      // validation account
-      const accountData = userData.accounts[0];
-      if (!accountData)
-        throw new NotFoundError("account on this user is not found!");
-
-      const [oneWeekAgo, now] = defaultDate(profileData.timezone);
-
-      const { from_date = oneWeekAgo, to_date = now } = option;
+      const { type = "all", from_date = oneWeekAgo, to_date = now } = option;
 
       return await tx.transaction.findMany({
         where: {
-          account: { id: accountId },
+          userId,
+          accountId,
           deletedAt: null,
           transactionAt: { gte: from_date, lte: to_date },
+          ...(type !== "all" && { type }),
         },
         select: {
           amount: true,
+          amountInIdr: true,
           type: true,
-          currency_code: true,
+          currencyCode: true,
           transactionAt: true,
         },
-        orderBy: [
-          {
-            transactionAt: "asc",
-          },
-          { id: "asc" },
-        ],
+        orderBy: [{ transactionAt: "asc" }, { id: "asc" }],
       });
     });
   },
@@ -206,86 +261,63 @@ const transactionService = {
     return { receiptUrl: undefined, receiptPublicId: undefined };
   },
 
-  // get receipt public id by transaction id
-  async getReceiptPublicIdByTransactionId(transactionId: string) {
-    const transaction = await prisma.transaction.findUnique({
-      where: { id: transactionId },
-      select: { receiptPublicId: true },
-    });
-    return transaction?.receiptPublicId;
+  // hapus file receipt di cloudinary saja
+  // dipanggil setelah db berhasil diupdate, jadi kalau gagal cukup dicatat di log
+  async deleteReceiptFile(publicId: string) {
+    try {
+      const result = await cloudinaryUtils.deleteFromCloudinary(publicId);
+      if (result?.result !== "ok")
+        log.warn({ publicId, result }, "receipt file is not deleted");
+    } catch (err) {
+      log.warn({ publicId, err }, "failed to delete receipt file");
+    }
   },
 
   // delete receipt
-  async deleteReceipt(
-    publicId: string,
-    accountId: string,
-    transactionId: string,
-    userId: string,
-  ) {
-    validationUtils.requiredValue(publicId, "receipt public id");
+  async deleteReceipt(id: string, accountId: string, userId: string) {
+    validationUtils.requiredValue(id, "id");
     validationUtils.requiredValue(accountId, "account id");
-    validationUtils.requiredValue(transactionId, "transaction id");
     validationUtils.requiredValue(userId, "user id");
+    log.info({ transactionId: id, accountId, userId }, "delete receipt");
 
-    return await prisma.$transaction(async (tx) => {
-      // existing user, profile dan account dengan 1 query
-      const userData = await tx.user.findUnique({
-        where: {
-          id: userId,
-        },
-        select: {
-          id: true,
-          profile: { where: { userId }, select: { timezone: true } },
-          accounts: { where: { id: accountId }, select: { id: true } },
-        },
-      });
-      // validtaion user
-      if (!userData) throw new NotFoundError("user not found!");
+    const { updated, publicId } = await prisma.$transaction(async (tx) => {
+      const transactionData = await findOwnedTransaction(
+        tx,
+        id,
+        accountId,
+        userId,
+      );
+      if (!transactionData.receiptPublicId)
+        throw new NotFoundError("receipt not found!");
 
-      // validation profile
-      const profileData = userData.profile;
-      if (!profileData)
-        throw new NotFoundError("this user don't have a profile!");
-
-      // validation account
-      const accountData = userData.accounts[0];
-      if (!accountData)
-        throw new NotFoundError("account on this user is not found!");
-
-      const receiptUpdated = await tx.transaction.update({
-        where: { id: transactionId },
+      const updated = await tx.transaction.update({
+        where: { id: transactionData.id },
         data: { receiptPublicId: null, receiptUrl: null },
+        select: transactionSelect,
       });
-      if (!receiptUpdated) {
-        throw new NotFoundError("transaction on this account is not found!");
-      }
-      const result = await cloudinaryUtils.deleteFromCloudinary(publicId);
-
-      if (!result || result.result !== "ok") {
-        throw new Error("failed to delete receipt from cloudinary!");
-      }
-      return receiptUpdated;
+      return { updated, publicId: transactionData.receiptPublicId };
     });
+
+    await transactionService.deleteReceiptFile(publicId);
+    return updated;
   },
 
   // create
   async create(dto: CreateTransactionDTO, accountId: string, userId: string) {
     validationUtils.requiredValue(accountId, "account id");
+    validationUtils.requiredValue(userId, "user id");
+    log.info({ accountId, userId }, "create transaction");
+
     return await prisma.$transaction(async (tx) => {
       // existing user dan account dengan 1 query
       const userData = await tx.user.findUnique({
-        where: {
-          id: userId,
-        },
+        where: { id: userId },
         select: {
           id: true,
-          accounts: {
-            where: { id: accountId },
-            select: { id: true, balance: true, currency_code: true },
-          },
+          accounts: { where: { id: accountId }, select: { id: true } },
         },
       });
-      // validtaion user
+      // validation user
       if (!userData) throw new NotFoundError("user not found!");
 
       // validation account
@@ -293,29 +325,16 @@ const transactionService = {
       if (!accountData)
         throw new NotFoundError("account on this user is not found!");
 
-      const balanceUpdate =
-        dto.type === "expense"
-          ? accountData.balance.minus(
-              convertCurrency(
-                dto.amount,
-                dto.currency_code,
-                accountData.currency_code,
-              ),
-            )
-          : accountData.balance.plus(
-              convertCurrency(
-                dto.amount,
-                dto.currency_code,
-                accountData.currency_code,
-              ),
-            );
-      await tx.account.update({
-        where: { id: accountData.id },
-        data: { balance: balanceUpdate },
-      });
+      // validation category
+      await validateCategory(tx, dto.categoryId, userId);
 
-      return tx.transaction.create({
-        data: { ...dto, accountId },
+      return await tx.transaction.create({
+        data: {
+          ...dto,
+          amountInIdr: toIdr(dto.amount, dto.currencyCode),
+          accountId: accountData.id,
+          userId: userData.id,
+        },
         select: transactionSelect,
       });
     });
@@ -331,189 +350,77 @@ const transactionService = {
     validationUtils.requiredValue(id, "id");
     validationUtils.requiredValue(accountId, "account id");
     validationUtils.requiredValue(userId, "user id");
+    log.info({ transactionId: id, accountId, userId }, "update transaction");
 
-    return await prisma.$transaction(async (tx) => {
-      // existing user, account dan transaction dengan 1 query
-      const userData = await tx.user.findUnique({
-        where: {
-          id: userId,
-        },
-        select: {
-          id: true,
-          accounts: {
-            where: { id: accountId },
-            select: {
-              id: true,
-              balance: true,
-              currency_code: true,
-              transactions: {
-                where: { id },
-                select: { amount: true, type: true, currency_code: true },
-              },
-            },
-          },
-        },
-      });
-      // validtaion user
-      if (!userData) throw new NotFoundError("user not found!");
+    const { updated, oldReceipt } = await prisma.$transaction(async (tx) => {
+      const transactionData = await findOwnedTransaction(
+        tx,
+        id,
+        accountId,
+        userId,
+      );
 
-      // validation account
-      const accountData = userData.accounts[0];
-      if (!accountData)
-        throw new NotFoundError("account on this user is not found!");
+      // validation category
+      if (dto.categoryId !== undefined)
+        await validateCategory(tx, dto.categoryId, userId);
 
-      // validation transaction
-      const transactionData = accountData.transactions[0];
-      if (!transactionData)
-        throw new NotFoundError("transaction on this account is not found!");
-
-      let balanceUpdate = accountData.balance;
-      const {
-        amount: newAmount,
-        type: newType,
-        currency_code: newCurrency,
-      } = dto;
-      const {
-        amount: oldAmount,
-        type: oldType,
-        currency_code: oldCurrency,
-      } = transactionData;
-
-      // Step 1: Reverse transaksi lama, kita anggap transaction lama itu gak ada.
-      if (oldType === "expense") {
-        balanceUpdate = balanceUpdate.plus(
-          convertCurrency(
-            oldAmount.toNumber(),
-            oldCurrency,
-            accountData.currency_code,
-          ),
-        );
-      } else {
-        balanceUpdate = balanceUpdate.minus(
-          convertCurrency(
-            oldAmount.toNumber(),
-            oldCurrency,
-            accountData.currency_code,
-          ),
-        );
-      }
-
-      // Step 2: jika ada nilai baru, pakai nilai baru, kalau gak ada, pakai nilai lama.
-      const effectiveType = newType ?? oldType;
-      const effectiveAmount = newAmount ?? oldAmount.toNumber();
-      const effectiveCurrency = newCurrency ?? oldCurrency;
-      // step 3: baru di update, jika di pakek nilai lama keduanya, maka hasilnya sama seperti sebelumnya
-      if (effectiveType === "expense") {
-        balanceUpdate = balanceUpdate.minus(
-          convertCurrency(effectiveAmount, oldCurrency, effectiveCurrency),
-        );
-      } else {
-        balanceUpdate = balanceUpdate.plus(
-          convertCurrency(effectiveAmount, oldCurrency, effectiveCurrency),
-        );
-      }
-
-      const container: Prisma.transactionUpdateInput = {
+      const container: Prisma.TransactionUncheckedUpdateInput = {
         ...(dto.amount !== undefined && { amount: dto.amount }),
         ...(dto.type !== undefined && { type: dto.type }),
         ...(dto.transactionAt !== undefined && {
           transactionAt: dto.transactionAt,
         }),
-        ...(dto.deletedAt !== undefined && { deletedAt: dto.deletedAt }),
+        ...(dto.categoryId !== undefined && { categoryId: dto.categoryId }),
         ...(dto.note !== undefined && { note: dto.note }),
-        ...(dto.currency_code !== undefined && {
-          currency_code: dto.currency_code,
+        ...(dto.currencyCode !== undefined && {
+          currencyCode: dto.currencyCode,
         }),
         ...(dto.receiptUrl !== undefined && { receiptUrl: dto.receiptUrl }),
+        ...(dto.receiptPublicId !== undefined && {
+          receiptPublicId: dto.receiptPublicId,
+        }),
       };
 
-      await tx.account.update({
-        where: { id: accountData.id },
-        data: { balance: balanceUpdate },
-      });
+      // jika salah satu berubah, nilai IDR nya ikut dihitung ulang
+      if (dto.amount !== undefined || dto.currencyCode !== undefined)
+        container.amountInIdr = toIdr(
+          dto.amount ?? transactionData.amount,
+          dto.currencyCode ?? transactionData.currencyCode,
+        );
 
-      return await tx.transaction.update({
-        where: { id },
+      const updated = await tx.transaction.update({
+        where: { id: transactionData.id },
         data: container,
         select: transactionSelect,
       });
+      return { updated, oldReceipt: transactionData.receiptPublicId };
     });
+
+    // receipt lama hanya dihapus kalau ada receipt baru
+    if (dto.receiptPublicId !== undefined && oldReceipt)
+      await transactionService.deleteReceiptFile(oldReceipt);
+
+    return updated;
   },
 
   // delete by id
   async deleteById(id: string, accountId: string, userId: string) {
     validationUtils.requiredValue(id, "id");
     validationUtils.requiredValue(accountId, "account id");
+    validationUtils.requiredValue(userId, "user id");
+    log.info({ transactionId: id, accountId, userId }, "delete transaction");
 
     return await prisma.$transaction(async (tx) => {
-      // existing user, profile dan account dengan 1 query
-      const userData = await tx.user.findUnique({
-        where: {
-          id: userId,
-        },
-        select: {
-          id: true,
-          profile: { where: { userId }, select: { timezone: true } },
-          accounts: {
-            where: { id: accountId },
-            select: {
-              id: true,
-              balance: true,
-              currency_code: true,
-              transactions: {
-                where: { id },
-                select: { amount: true, type: true, currency_code: true },
-              },
-            },
-          },
-        },
-      });
-      // validtaion user
-      if (!userData) throw new NotFoundError("user not found!");
-
-      // validation profile
-      const profileData = userData.profile;
-      if (!profileData)
-        throw new NotFoundError("this user don't have a profile!");
-
-      // validation account
-      const accountData = userData.accounts[0];
-      if (!accountData)
-        throw new NotFoundError("account on this user is not found!");
-
-      // validation transaction
-      const transactionData = accountData.transactions[0];
-      if (!transactionData)
-        throw new NotFoundError("transaction on this account is not found!");
-
-      const { type, amount, currency_code } = transactionData;
-      const balanceUpdate =
-        type === "expense"
-          ? accountData.balance.plus(
-              convertCurrency(
-                amount.toNumber(),
-                currency_code,
-                accountData.currency_code,
-              ),
-            )
-          : accountData.balance.minus(
-              convertCurrency(
-                amount.toNumber(),
-                currency_code,
-                accountData.currency_code,
-              ),
-            );
-
-      await tx.account.update({
-        where: { id: accountData.id },
-        data: { balance: balanceUpdate },
-      });
-
-      const [_, now] = defaultDate(profileData.timezone);
+      const transactionData = await findOwnedTransaction(
+        tx,
+        id,
+        accountId,
+        userId,
+      );
 
       return await tx.transaction.update({
-        where: { id },
-        data: { deletedAt: now },
+        where: { id: transactionData.id },
+        data: { deletedAt: Date.now() },
         select: transactionSelect,
       });
     });
@@ -524,69 +431,15 @@ const transactionService = {
     validationUtils.requiredValue(id, "id");
     validationUtils.requiredValue(accountId, "account id");
     validationUtils.requiredValue(userId, "user id");
+    log.info({ transactionId: id, accountId, userId }, "restore transaction");
 
     return await prisma.$transaction(async (tx) => {
-      // existing user, account dan transaction dengan 1 query
-      const userData = await tx.user.findUnique({
-        where: {
-          id: userId,
-        },
-        select: {
-          id: true,
-          accounts: {
-            where: { id: accountId },
-            select: {
-              id: true,
-              balance: true,
-              currency_code: true,
-              transactions: {
-                where: { id },
-                select: {
-                  id: true,
-                  amount: true,
-                  type: true,
-                  currency_code: true,
-                },
-              },
-            },
-          },
-        },
-      });
-      // validtaion user
-      if (!userData) throw new NotFoundError("user not found!");
-
-      // validation account
-      const accountData = userData.accounts[0];
-      if (!accountData)
-        throw new NotFoundError("account on this user is not found!");
-
-      // validation transaction
-      const transactionData = accountData.transactions[0];
-      if (!transactionData)
-        throw new NotFoundError("transaction on this account is not found!");
-
-      const { type, amount, currency_code } = transactionData;
-      const balanceUpdate =
-        type === "expense"
-          ? accountData.balance.minus(
-              convertCurrency(
-                amount.toNumber(),
-                currency_code,
-                accountData.currency_code,
-              ),
-            )
-          : accountData.balance.plus(
-              convertCurrency(
-                amount.toNumber(),
-                currency_code,
-                accountData.currency_code,
-              ),
-            );
-
-      await tx.account.update({
-        where: { id: accountData.id },
-        data: { balance: balanceUpdate },
-      });
+      const transactionData = await findOwnedTransaction(
+        tx,
+        id,
+        accountId,
+        userId,
+      );
 
       return await tx.transaction.update({
         where: { id: transactionData.id },
@@ -601,48 +454,31 @@ const transactionService = {
     validationUtils.requiredValue(id, "id");
     validationUtils.requiredValue(accountId, "account id");
     validationUtils.requiredValue(userId, "user id");
+    log.info(
+      { transactionId: id, accountId, userId },
+      "delete transaction permanently",
+    );
 
-    await prisma.$transaction(async (tx) => {
-      // existing user, account dan transaction dengan 1 query
-      const userData = await tx.user.findUnique({
-        where: {
-          id: userId,
-        },
-        select: {
-          id: true,
-          accounts: {
-            where: { id: accountId },
-            select: {
-              id: true,
-              balance: true,
-              transactions: {
-                where: { id },
-                select: { id: true, deletedAt: true },
-              },
-            },
-          },
-        },
-      });
-      // validtaion user
-      if (!userData) throw new NotFoundError("user not found!");
-
-      // validation account
-      const accountData = userData.accounts[0];
-      if (!accountData)
-        throw new NotFoundError("account on this user is not found!");
-
-      // validation transaction
-      const transactionData = accountData.transactions[0];
-      if (!transactionData)
-        throw new NotFoundError("transaction on this account is not found!");
-
+    const { deleted, publicId } = await prisma.$transaction(async (tx) => {
+      const transactionData = await findOwnedTransaction(
+        tx,
+        id,
+        accountId,
+        userId,
+      );
       if (!transactionData.deletedAt)
         throw new NotFoundError("transaction not ready to delete!");
-      return await tx.transaction.delete({
+
+      const deleted = await tx.transaction.delete({
         where: { id: transactionData.id },
         select: transactionSelect,
       });
+      return { deleted, publicId: transactionData.receiptPublicId };
     });
+
+    // delete receipt in cloudinary jika exist
+    if (publicId) await transactionService.deleteReceiptFile(publicId);
+    return deleted;
   },
 };
 

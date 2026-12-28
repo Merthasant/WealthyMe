@@ -18,6 +18,7 @@ const router = express.Router();
 router.get(
   "/",
   accessMiddleware.verifyUser,
+  validationMiddleware.validateQuery(transactionIdQuerySchema),
   transactionController.getOneTransaction,
 );
 router.get(
@@ -51,6 +52,7 @@ router.patch(
 router.delete(
   "/receipt",
   accessMiddleware.verifyUser,
+  validationMiddleware.validateQuery(transactionIdQuerySchema),
   transactionController.deleteReceiptOnly,
 );
 router.delete(
@@ -68,6 +70,7 @@ router.patch(
 router.delete(
   "/permanent",
   accessMiddleware.verifyUser,
+  validationMiddleware.validateQuery(transactionIdQuerySchema),
   transactionController.deletePermanentTransaction,
 );
 

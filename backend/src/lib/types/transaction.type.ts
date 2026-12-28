@@ -1,25 +1,23 @@
 import z from "zod";
 
+// dibatasi supaya hasil konversi ke IDR tetap aman dikirim sebagai number di json
+const maxAmount = 9_000_000_000_000n;
+
 export const createTransactionSchema = z.object({
-  amount: z.coerce.number(),
+  // satuan terkecil: IDR rupiah utuh, lainnya sen
+  amount: z.coerce
+    .bigint({ message: "amount is required" })
+    .positive({ message: "amount must be greater than 0" })
+    .max(maxAmount, { message: "amount is too large" }),
   type: z.enum(["income", "expense"], {
     message: "type must be either 'income' or 'expense'",
   }),
-  transactionAt: z.coerce.number().int().min(1).max(2_147_483_647, {
-    message:
-      "transactionAt must be a valid timestamp in milliseconds on int32 range",
-  }),
-  deletedAt: z.coerce
+  transactionAt: z.coerce
     .number()
     .int()
-    .min(1)
-    .max(2_147_483_647, {
-      message:
-        "deletedAt must be a valid timestamp in milliseconds on int32 range",
-    })
-    .optional(),
+    .min(1, { message: "transactionAt must be a unix time in milliseconds" }),
   categoryId: z.uuid({ message: "category id is uuid" }),
-  currency_code: z.enum(["IDR", "USD", "SGD", "EUR"], {
+  currencyCode: z.enum(["IDR", "USD", "SGD", "EUR"], {
     message: "currency code must be either 'IDR','USD','SGD' or 'EUR'",
   }),
   note: z

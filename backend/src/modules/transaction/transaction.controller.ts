@@ -3,6 +3,7 @@ import responseUtils from "@/lib/utils/response.utils";
 import { Request, Response } from "express";
 import transactionService from "./transaction.service";
 import {
+  TransactionChartOptionParams,
   TransactionIdQuery,
   TransactionOptionParams,
 } from "@/lib/types/params.type";
@@ -88,7 +89,7 @@ const transactionController = {
         "user id is required, unauthorized!",
       );
     const transactionChartOptions =
-      req.validatedQuery as TransactionOptionParams;
+      req.validatedQuery as TransactionChartOptionParams;
     try {
       const dto = await transactionService.findAllForChart(
         transactionChartOptions,
@@ -111,10 +112,10 @@ const transactionController = {
     const { accountId } = req.validatedQuery as TransactionIdQuery;
     if (!accountId)
       return responseUtils.error(res, 400, "account id is required!");
-    const { amount, categoryId, type, currency_code, note, transactionAt } =
+    const { amount, categoryId, type, currencyCode, note, transactionAt } =
       req.validatedBody as CreateTransactionDTO;
 
-    if (!amount || !categoryId || !transactionAt || !type || !currency_code)
+    if (!amount || !categoryId || !transactionAt || !type || !currencyCode)
       return responseUtils.error(res, 400, "all data required!");
     const userId = req.userId;
     if (!userId)
@@ -132,7 +133,7 @@ const transactionController = {
           amount,
           categoryId,
           transactionAt,
-          currency_code,
+          currencyCode,
           type,
           note,
           receiptUrl,
@@ -167,7 +168,7 @@ const transactionController = {
       );
     }
 
-    const { amount, categoryId, note, transactionAt, type, currency_code } =
+    const { amount, categoryId, note, transactionAt, type, currencyCode } =
       req.validatedBody as UpdateTransactionDTO;
 
     const file = req.file;
@@ -179,7 +180,7 @@ const transactionController = {
       !file &&
       !transactionAt &&
       !type &&
-      !currency_code
+      !currencyCode
     )
       return responseUtils.error(
         res,
@@ -195,17 +196,6 @@ const transactionController = {
         "user id is required, unauthorized!",
       );
     try {
-      const oldReceipt =
-        await transactionService.getReceiptPublicIdByTransactionId(id);
-      if (oldReceipt) {
-        await transactionService.deleteReceipt(
-          oldReceipt,
-          accountId,
-          id,
-          userId,
-        );
-      }
-
       const { receiptUrl, receiptPublicId } =
         await transactionService.uploadReceipt(file);
 
@@ -216,7 +206,7 @@ const transactionController = {
           note,
           receiptUrl,
           receiptPublicId,
-          currency_code,
+          currencyCode,
           transactionAt,
           type,
         },
@@ -249,21 +239,7 @@ const transactionController = {
         "user id is required, unauthorized!",
       );
     try {
-      const oldReceipt =
-        await transactionService.getReceiptPublicIdByTransactionId(id);
-      if (!oldReceipt) {
-        return responseUtils.error(res, 404, "receipt not found!");
-      }
-      await transactionService.deleteReceipt(oldReceipt, accountId, id, userId);
-      const dto = await transactionService.updateById(
-        {
-          receiptUrl: undefined,
-          receiptPublicId: undefined,
-        },
-        id,
-        accountId,
-        userId,
-      );
+      const dto = await transactionService.deleteReceipt(id, accountId, userId);
       return responseUtils.success(
         res,
         200,
@@ -333,7 +309,8 @@ const transactionController = {
 
   // delete permanent transaction
   async deletePermanentTransaction(req: Request, res: Response) {
-    const { accountId, transactionId: id } = req.query as TransactionIdQuery;
+    const { accountId, transactionId: id } =
+      req.validatedQuery as TransactionIdQuery;
     if (!accountId || !id)
       return responseUtils.error(res, 400, "id and account id is required!");
     const userId = req.userId;
@@ -349,12 +326,6 @@ const transactionController = {
         accountId,
         userId,
       );
-
-      // delete receipt in cloudinary jika exist
-      const publicId =
-        await transactionService.getReceiptPublicIdByTransactionId(id);
-      if (publicId)
-        await transactionService.deleteReceipt(publicId, accountId, id, userId);
 
       return responseUtils.success(
         res,

@@ -21,24 +21,27 @@ export const categoryOptionSchema = baseOptionSchema.extend({
   type: z.enum(["income", "expense", "all"]).default("all"),
 });
 
+export const transactionIdQuerySchema = z.object({
+  accountId: z.string().optional(),
+  transactionId: z.string().optional(),
+});
+
+// from_date dan to_date dalam milidetik
 export const transactionOptionSchema = baseOptionSchema.extend({
   sortBy: z
     .enum([...baseSortByOption, "amount", "transactionAt"])
     .default("transactionAt"),
   type: z.enum(["income", "expense", "all"]).default("all"),
-  from_date: z.coerce.number().optional(),
-  to_date: z.coerce.number().optional(),
+  from_date: z.coerce.number().int().optional(),
+  to_date: z.coerce.number().int().optional(),
+  accountId: z.string().optional(),
 });
 
 export const transactionChartOptionSchema = transactionOptionSchema.pick({
   type: true,
   from_date: true,
   to_date: true,
-});
-
-export const transactionIdQuerySchema = z.object({
-  accountId: z.string().optional(),
-  transactionId: z.string().optional(),
+  accountId: true,
 });
 
 export type BaseOptionParams = z.infer<typeof baseOptionSchema>;
