@@ -113,10 +113,11 @@ export const catchAllErrors = (res: Response, err: any) => {
     );
   }
 
-  // fallback for uncaught exceptions or unknown error types
-  const status = err.status || 500;
-  const message = err.message || "Internal server error";
-  const errors = err.errors || null;
+  // error client dari library, misal body json yang tidak valid
+  const status = err?.status ?? 500;
+  if (status >= 400 && status < 500)
+    return responseUtils.error(res, status, err.message || "Bad request");
 
-  return responseUtils.error(res, status, message, null, errors);
+  // fallback for uncaught exceptions, detail nya cukup di log jangan dikirim ke client
+  return responseUtils.error(res, 500, "Internal server error");
 };

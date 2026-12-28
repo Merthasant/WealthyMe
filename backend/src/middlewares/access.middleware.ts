@@ -19,78 +19,77 @@ const log = createLogger({ service: "access-middleware" });
 const accessMiddleware = {
   // verify user
   async verifyUser(req: Request, res: Response, next: NextFunction) {
-    req.log.info(
-      { headers: req.headers, cookies: req.cookies },
-      "Received request to verify user",
-    );
+    req.log.info("Received request to verify user");
     // authentication
     const authHeader = req.headers.authorization;
-    log.info({ authHeader }, "Authorization header received");
     if (!authHeader) return responseUtils.error(res, 401, "unauthenticated!");
     // get access token
-    if (!authHeader.startsWith("Bearer"))
+    if (!authHeader.startsWith("Bearer "))
       return responseUtils.error(res, 400, "invalid token format!");
     const accessToken = authHeader.split(" ")[1];
-    log.info({ accessToken }, "Access token extracted from header");
     // get refresh token
     const { refreshToken } = req.cookies;
     if (!refreshToken) return responseUtils.error(res, 401, "unauthenticated!");
-    log.info({ refreshToken }, "Refresh token retrieved from cookies");
-    let refreshDecoded;
 
     // get device
     const device = req.headers["user-agent"] ?? "unknown";
-    log.info({ device }, "Device information retrieved from headers");
 
-    // verify refresh token
     try {
-      refreshDecoded = authService.verifyRefreshToken(
+      // verify refresh token
+      try {
+        authService.verifyRefreshToken(refreshToken);
+      } catch (err) {
+        if (!(err instanceof jwt.JsonWebTokenError)) throw err;
+        res.clearCookie("refreshToken");
+        return responseUtils.error(res, 401, "refresh token is expired!");
+      }
+
+      // get refresh token in store
+      const storedToken = await authService.getRefreshToken(
         refreshToken,
-      ) as jwt.JwtPayload;
-    } catch (err) {
-      res.clearCookie("refreshToken");
-      return responseUtils.error(res, 401, "refresh token is expired!");
-    }
-
-    // get refresh token in store
-    const storedToken = await authService.getRefreshToken(refreshToken, device);
-    if (!storedToken) {
-      res.clearCookie("refreshToken");
-      return responseUtils.error(res, 404, "refresh token not found!");
-    }
-
-    log.info({ storedToken }, "Stored refresh token retrieved for validation");
-
-    if (storedToken.isRevoked) {
-      res.clearCookie("refreshToken");
-      return responseUtils.error(res, 401, "unauthorized!");
-    }
-
-    const now = Math.floor(Date.now()); // date in unix tanpa dibagi 1000
-
-    if (storedToken.expiredAt < now) {
-      authService.revokedRefreshToken(refreshToken);
-      res.clearCookie("refreshToken");
-      log.warn({ storedToken }, "Refresh token has expired and is revoked");
-      return responseUtils.error(
-        res,
-        401,
-        "unauthorized!, refresh token is expired!",
+        device,
       );
-    }
+      if (!storedToken) {
+        res.clearCookie("refreshToken");
+        return responseUtils.error(res, 401, "refresh token not found!");
+      }
 
-    // verify access token
-    try {
+      if (storedToken.isRevoked) {
+        res.clearCookie("refreshToken");
+        return responseUtils.error(res, 401, "unauthorized!");
+      }
+
+      // expiredAt disimpan dalam milidetik
+      if (storedToken.expiredAt < Date.now()) {
+        await authService.revokedRefreshToken(refreshToken);
+        res.clearCookie("refreshToken");
+        log.warn(
+          { userId: storedToken.userId },
+          "Refresh token has expired and is revoked",
+        );
+        return responseUtils.error(
+          res,
+          401,
+          "unauthorized!, refresh token is expired!",
+        );
+      }
+
+      // verify access token
       const accessDecoded = authService.verifyAccessToken(
         accessToken,
       ) as jwt.JwtPayload;
+
+      // access token dan refresh token harus milik user yang sama
+      if (accessDecoded.id !== storedToken.userId)
+        return responseUtils.error(res, 401, "unauthorized!");
+
       req.userId = accessDecoded.id;
       req.role = accessDecoded.role;
     } catch (err) {
-      if (err instanceof jwt.TokenExpiredError) {
-        log.info({ accessToken }, "Access token has expired");
+      if (err instanceof jwt.TokenExpiredError)
         return responseUtils.error(res, 401, "access token is expired!");
-      }
+      if (err instanceof jwt.JsonWebTokenError)
+        return responseUtils.error(res, 401, "access token is invalid!");
       return catchAllErrors(res, err);
     }
     next();

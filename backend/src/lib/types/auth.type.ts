@@ -21,7 +21,8 @@ export const loginSchema = z.object({
     .min(6, { message: "password must be at least 6 characters!" }),
 });
 
-export const registerSchema = createUserSchema;
+// role tidak boleh ditentukan client, register publik selalu jadi "user"
+export const registerSchema = createUserSchema.omit({ role: true });
 
 export type LoginDTO = z.infer<typeof loginSchema>;
 export type RegisterDTO = z.infer<typeof registerSchema>;

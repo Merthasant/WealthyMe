@@ -14,10 +14,16 @@ export const logger = pino({
       "confPassword",
       "refreshToken",
       "accessToken",
+      "token",
+      "tokenHash",
+      "authHeader",
+      "headers.authorization",
+      "headers.cookie",
       "*.password",
       "*.confPassword",
       "*.refreshToken",
       "*.accessToken",
+      "*.tokenHash",
       "*.*.refreshToken", // container.token.refreshToken
       "*.*.accessToken", // container.token.accessToken
       "req.headers.authorization",

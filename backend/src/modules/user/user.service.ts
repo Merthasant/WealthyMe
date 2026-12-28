@@ -157,7 +157,7 @@ const userService = {
       if (existingEmail) throw new ValidationError("email is exist!");
       // hash passsword
       const hashed = await argon2.hash(password);
-      log.info({ hashed }, "Password hashed successfully");
+      log.info("Password hashed successfully");
 
       const createUserData = await tx.user.create({
         data: {
@@ -191,7 +191,7 @@ const userService = {
           throw new ValidationError("confirm password is required");
         validationUtils.matchingPassword(password, confPassword);
         hashed = await argon2.hash(password);
-        log.info({ hashed }, "Password hashed successfully");
+        log.info("Password hashed successfully");
       }
 
       const userUpdateInput: Prisma.UserUpdateInput = {
