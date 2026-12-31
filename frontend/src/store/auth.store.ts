@@ -11,7 +11,7 @@ type AuthStore = {
   accessToken: string | null;
   role: Role | null;
   id: string | null;
-  setAccessToken: (token: string) => void;
+  setAccessToken: (token: string | null) => void;
   logout: () => void;
 };
 

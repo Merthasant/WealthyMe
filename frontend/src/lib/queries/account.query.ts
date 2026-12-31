@@ -13,7 +13,14 @@ import { useAccountStore } from "@/store/account.store";
 export const idAccountSelected = () =>
   useAccountStore.getState().idAccountSelected;
 
-export const getQueryKeyOneAccount = (id: string) => ["account", "one", id];
+// awalan semua query account, dipakai untuk refresh semua data account sekaligus
+export const accountQueryKey = ["account"];
+
+export const getQueryKeyOneAccount = (id: string) => [
+  ...accountQueryKey,
+  "one",
+  id,
+];
 
 // get one account
 const getQueryOptionsOneAccount = (id: string) => {
@@ -45,7 +52,7 @@ export const getQueryKeyAllAccount = ({
   sortOrder,
   type,
 }: AccountOptionParams) => [
-  "account",
+  ...accountQueryKey,
   "all",
   page,
   limit,

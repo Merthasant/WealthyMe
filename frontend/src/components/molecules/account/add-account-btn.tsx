@@ -1,89 +1,48 @@
 import { useIsMobile } from "@/hooks/use-mobile";
 import PopUpInput from "../pop-up-input.molecule";
+import AccountForm from "./account-form";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
-import { Controller, useForm } from "react-hook-form";
-import {
-  createAccountSchema,
-  type CreateAccountDTO,
-} from "@/lib/types/account.type";
-import type { z } from "zod";
-import { zodResolver } from "@hookform/resolvers/zod";
-import type { AccountOptionParams } from "@/lib/types/options-param";
-import {
-  getQueryKeyAllAccount,
-  useCreateAccount,
-} from "@/lib/queries/account.query";
+import type { AccountFormOutput } from "@/lib/types/account.type";
+import { accountQueryKey, useCreateAccount } from "@/lib/queries/account.query";
+import { toMinorUnit } from "@/lib/utils/currency-format.utils";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import {
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-  FieldSet,
-} from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 
-interface CreateAccountBtnProps {
-  queryKeyAllAccounts: AccountOptionParams;
-}
-
-export default function CreateAccountBtn({
-  queryKeyAllAccounts,
-}: CreateAccountBtnProps) {
+export default function CreateAccountBtn() {
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
+  const [isOpen, setIsOpen] = useState<boolean>(false);
 
   // create account mutation
   const createAccountMutate = useCreateAccount({
     mutationConfig: {
       onSuccess: () => {
-        queryClient.invalidateQueries({
-          queryKey: getQueryKeyAllAccount(queryKeyAllAccounts),
-        });
+        queryClient.invalidateQueries({ queryKey: accountQueryKey });
+        setIsOpen(false);
       },
     },
   });
 
-  // form create account
-  const formCreateAccount = useForm<
-    z.input<typeof createAccountSchema>,
-    unknown,
-    z.output<typeof createAccountSchema>
-  >({
-    resolver: zodResolver(createAccountSchema),
-    defaultValues: {
-      name: "new account",
-      balance: 0,
-      type: "cash",
-      currency_code: "IDR",
-    },
-  });
+  // pesan error sebelumnya dihapus setiap popup dibuka atau ditutup
+  const handleOpenChange = (open: boolean) => {
+    createAccountMutate.reset();
+    setIsOpen(open);
+  };
 
   // create account handler
-
-  const [isCreateAccountOpen, setIsCreateAccountOpen] =
-    useState<boolean>(false);
-
-  const handleCreateAccount = async (data: CreateAccountDTO) => {
-    await createAccountMutate.mutateAsync(data);
-    setIsCreateAccountOpen(false);
-    formCreateAccount.reset();
+  const handleCreateAccount = (data: AccountFormOutput) => {
+    createAccountMutate.mutate({
+      ...data,
+      initialBalance: toMinorUnit(data.initialBalance, data.currencyCode),
+    });
   };
 
   return (
     <PopUpInput
       titleContent="Add New Account"
-      openProp={isCreateAccountOpen}
-      onOpenChangeProp={setIsCreateAccountOpen}
+      openProp={isOpen}
+      onOpenChangeProp={handleOpenChange}
       descriptionContent="Fill in the details to create a new account"
       triggerComponent={
         isMobile ? (
@@ -103,101 +62,20 @@ export default function CreateAccountBtn({
         )
       }
     >
-      <form
-        className="p-4"
-        onSubmit={formCreateAccount.handleSubmit((data) => {
-          handleCreateAccount(data);
-        })}
-      >
-        <FieldSet>
-          <FieldGroup>
-            <Controller
-              control={formCreateAccount.control}
-              name="name"
-              render={({ field, fieldState }) => (
-                <Field aria-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="account-name">Account Name</FieldLabel>
-                  <Input id="account-name" {...field} />
-                  {fieldState.invalid && (
-                    <FieldError errors={[fieldState.error]} />
-                  )}
-                </Field>
-              )}
-            />
-            <Controller
-              control={formCreateAccount.control}
-              name="balance"
-              render={({ field: { onChange, ...fields }, fieldState }) => (
-                <Field aria-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="account-balance">
-                    Account Balance
-                  </FieldLabel>
-                  <Input
-                    id="account-balance"
-                    type="number"
-                    min={0}
-                    step={0.01}
-                    onChange={(e) => {
-                      const value = parseFloat(e.target.value);
-                      onChange(isNaN(value) ? 0 : value);
-                    }}
-                    {...fields}
-                  />
-                  {fieldState.invalid && (
-                    <FieldError errors={[fieldState.error]} />
-                  )}
-                </Field>
-              )}
-            />
-            <Controller
-              control={formCreateAccount.control}
-              name="type"
-              render={({ field }) => (
-                <Field>
-                  <FieldLabel htmlFor="account-type">Account Type</FieldLabel>
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger id="account-type">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="cash">Cash</SelectItem>
-                      <SelectItem value="e_wallet">E-Wallet</SelectItem>
-                      <SelectItem value="bank">Bank</SelectItem>
-                      <SelectItem value="investment">Investment</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </Field>
-              )}
-            />
-            <Controller
-              control={formCreateAccount.control}
-              name="currency_code"
-              render={({ field }) => (
-                <Field>
-                  <FieldLabel htmlFor="account-currency">Currency</FieldLabel>
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger id="account-currency">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="IDR">IDR</SelectItem>
-                      <SelectItem value="USD">USD</SelectItem>
-                      <SelectItem value="EUR">EUR</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </Field>
-              )}
-            />
-
-            <Field>
-              {!isMobile && <Button variant={"outline"}> Cancel </Button>}
-              <Button type="submit" className="w-full">
-                Create Account
-              </Button>
-            </Field>
-          </FieldGroup>
-        </FieldSet>
-      </form>
+      <AccountForm
+        defaultValues={{
+          name: "",
+          type: "cash",
+          currencyCode: "IDR",
+          colorName: "pink",
+          initialBalance: 0,
+        }}
+        submitLabel="Create Account"
+        isPending={createAccountMutate.isPending}
+        errorMessage={createAccountMutate.error?.message}
+        onSubmit={handleCreateAccount}
+        onCancel={() => handleOpenChange(false)}
+      />
     </PopUpInput>
   );
 }

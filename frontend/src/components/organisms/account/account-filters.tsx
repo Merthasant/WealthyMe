@@ -11,60 +11,39 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { ChildrenProps } from "@/lib/types/components.type";
-import type {
-  AccountOptionParams,
-  AccountSoryByParam,
-  AccountTypeParam,
-  SortOrderParam,
-} from "@/lib/types/options-param";
+import type { AccountOptionParams } from "@/lib/types/options-param";
 import { cn } from "@/lib/utils";
 import { useUpdateSearchParams } from "@/lib/utils/set-params.utils";
-import { ArrowUpDown, Search } from "lucide-react";
-import { useEffect, useState, type ComponentProps } from "react";
-import { useDebounce } from "use-debounce";
+import { ArrowDown, ArrowUp, Search } from "lucide-react";
+import { useState, type ComponentProps } from "react";
+import { useDebouncedCallback } from "use-debounce";
 
 interface AccountFiltersProps {
-  queryKeyAllAccounts: AccountOptionParams;
+  optionParams: AccountOptionParams;
 }
 
-export default function AccountFilters({
-  queryKeyAllAccounts,
-}: AccountFiltersProps) {
+// filter disimpan di URL saja, setiap filter berubah halamannya kembali ke 1
+export default function AccountFilters({ optionParams }: AccountFiltersProps) {
   const updateParams = useUpdateSearchParams();
+  const { search, sortBy, sortOrder, type } = optionParams;
 
-  const { search, page, limit, sortBy, sortOrder, type } = queryKeyAllAccounts;
-
-  // search Query
+  // search di state juga, supaya ketikan langsung tampil sebelum URL diupdate
   const [searchState, setSearchState] = useState<string>(search);
-  const [searchDebounce] = useDebounce(searchState, 1000);
+  const updateSearchParam = useDebouncedCallback((value: string) => {
+    updateParams({ search: value, page: null });
+  }, 500);
 
-  // sort by query
-  const [sortByState, setSortByState] = useState<AccountSoryByParam>(sortBy);
-
-  // sort order query
-  const [sortOrderState, setSortOrderState] =
-    useState<SortOrderParam>(sortOrder);
-  const [isAsc, setIsAsc] = useState<boolean>(true);
-
-  const handleSortOrderState = () => {
-    setIsAsc(() => !isAsc);
-    if (isAsc) setSortOrderState("asc");
-    else setSortOrderState("desc");
+  const handleSearch = (value: string) => {
+    setSearchState(value);
+    updateSearchParam(value);
   };
 
-  // type query
-  const [typeState, setTypeState] = useState<AccountTypeParam>(type);
-
-  // limit,search,sortBy,sortOrder,type watcher
-  useEffect(() => {
+  const handleSortOrder = () => {
     updateParams({
-      search: searchDebounce,
-      sortBy: sortByState,
-      sortOrder: sortOrderState,
-      type: typeState,
+      sortOrder: sortOrder === "asc" ? "desc" : "asc",
       page: null,
     });
-  }, [updateParams, searchDebounce, sortByState, sortOrderState, typeState]);
+  };
 
   return (
     <FiltersContainer>
@@ -79,7 +58,7 @@ export default function AccountFilters({
           iconPosition="in"
           icon={<Search className="text-muted-foreground" />}
           value={searchState}
-          onChange={(e) => setSearchState(e.target.value)}
+          onChange={(e) => handleSearch(e.target.value)}
         />
       </AccountFilter>
 
@@ -88,8 +67,8 @@ export default function AccountFilters({
           Sort By
         </Label>
         <Select
-          value={sortByState}
-          onValueChange={(v) => setSortByState(v as AccountSoryByParam)}
+          value={sortBy}
+          onValueChange={(v) => updateParams({ sortBy: v, page: null })}
         >
           <SelectTrigger className="w-full" id="sort-by">
             <SelectValue />
@@ -109,8 +88,8 @@ export default function AccountFilters({
           Filter By Type
         </Label>
         <Select
-          value={typeState}
-          onValueChange={(v) => setTypeState(v as AccountTypeParam)}
+          value={type}
+          onValueChange={(v) => updateParams({ type: v, page: null })}
         >
           <SelectTrigger className="w-full" id="account-type">
             <SelectValue />
@@ -131,16 +110,15 @@ export default function AccountFilters({
         <Button
           type="button"
           className="bg-primary/20 text-primary"
-          onClick={handleSortOrderState}
+          aria-label={`Sort order: ${sortOrder}`}
+          onClick={handleSortOrder}
           size={"icon-lg"}
         >
-          <ArrowUpDown />
+          {sortOrder === "asc" ? <ArrowUp /> : <ArrowDown />}
         </Button>
       </AccountFilter>
 
-      <CreateAccountBtn
-        queryKeyAllAccounts={{ page, limit, search, sortBy, sortOrder, type }}
-      />
+      <CreateAccountBtn />
     </FiltersContainer>
   );
 }

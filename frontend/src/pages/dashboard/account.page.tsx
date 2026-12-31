@@ -19,7 +19,6 @@ import {
 } from "@/lib/utils/get-params.utils";
 import { useUpdateSearchParams } from "@/lib/utils/set-params.utils";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 export default function AccountPage() {
@@ -36,45 +35,24 @@ export default function AccountPage() {
   const sortOrder = getSortOrderParam(searchParams, "desc");
   const type = getAccountTypeParam(searchParams, "all");
 
+  const optionParams = { page, limit, search, sortBy, sortOrder, type };
+
   // get all accounts data
-  const { data, isLoading, isError } = useGetAllAccount({
-    optionParams: { page, limit, search, sortBy, sortOrder, type },
+  const { data, isLoading, isError, refetch } = useGetAllAccount({
+    optionParams,
   });
 
-  // limit query
-  const [limitState, setLimitState] = useState<number>(limit);
-
-  // page query
-  const [pageState, setPageState] = useState<number>(page);
-  const handlePageState = (action: "prev" | "next") => {
-    if (action === "prev") setPageState(() => pageState - 1);
-    if (action === "next") setPageState(() => pageState + 1);
-  };
-
-  // limit watcher
-  useEffect(() => {
-    updateParams({ limit: limitState });
-  }, [updateParams, limitState]);
-
-  // page watcher
-  useEffect(() => {
-    updateParams({ page: pageState });
-  }, [updateParams, pageState]);
-
-  if (isError) return <h1>error</h1>;
-  if (!data?.data) return <h1>no data</h1>;
-  if (!data.meta) return <h1>no meta data</h1>;
+  const totalPages = data?.meta?.totalPages ?? 1;
 
   return (
     <section className="flex flex-col px-4 divide-y divide-accent group-has-data-[collapsible=icon]/sidebar-wrapper:py-4">
-      <AccountFilters
-        queryKeyAllAccounts={{ search, page, limit, sortBy, sortOrder, type }}
-      />
+      <AccountFilters optionParams={optionParams} />
 
       <AccountDataContainer
-        accountsData={data.data}
+        accountsData={data?.data ?? []}
         isLoading={isLoading}
-        // handleOpenAccountDetail={handleOpenAccountDetail}
+        isError={isError}
+        onRetry={refetch}
       />
 
       <div className="flex items-center py-4">
@@ -82,28 +60,30 @@ export default function AccountPage() {
           <Button
             type="button"
             size={"icon"}
-            onClick={() => handlePageState("prev")}
-            disabled={pageState <= 1}
+            onClick={() => updateParams({ page: page - 1 })}
+            aria-label="Previous page"
+            disabled={page <= 1}
           >
             <ChevronLeft />
           </Button>
 
-          <Label> {pageState}</Label>
+          <Label>{page}</Label>
 
           <Button
             type="button"
             size={"icon"}
-            onClick={() => handlePageState("next")}
-            disabled={pageState >= data.meta.totalPages}
+            onClick={() => updateParams({ page: page + 1 })}
+            aria-label="Next page"
+            disabled={page >= totalPages}
           >
             <ChevronRight />
           </Button>
         </div>
         <span className="ms-auto flex gap-3 items-center">
-          <h1 className="text-muted-foreground text-sm">Showing</h1>
+          <p className="text-muted-foreground text-sm">Showing</p>
           <Select
-            value={limitState.toString()}
-            onValueChange={(v) => setLimitState(Number(v))}
+            value={limit.toString()}
+            onValueChange={(v) => updateParams({ limit: v, page: null })}
           >
             <SelectTrigger className="w-16">
               <SelectValue />
@@ -116,7 +96,7 @@ export default function AccountPage() {
               </SelectGroup>
             </SelectContent>
           </Select>
-          <h1 className="text-muted-foreground text-sm">entries per page</h1>
+          <p className="text-muted-foreground text-sm">entries per page</p>
         </span>
       </div>
     </section>

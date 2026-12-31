@@ -1,6 +1,9 @@
 /**
- * Format angka (string) menjadi tampilan mata uang.
+ * Ubah dan format angka mata uang.
  * Mendukung: IDR, USD, SGD, EUR
+ *
+ * Backend menyimpan uang dalam satuan terkecil:
+ * IDR rupiah utuh (15000 = Rp15.000), sisanya sen (250 = $2.50)
  */
 
 import type { CurrencyCode } from "../types/account.type";
@@ -13,26 +16,43 @@ const LOCALE: Record<CurrencyCode, string> = {
   EUR: "de-DE",
 };
 
-function formatCurrency(amount: string, currencyCode: CurrencyCode): string {
-  // 1. Ubah string jadi number
-  const numericValue = Number(amount);
+// Jumlah angka di belakang koma
+const DECIMALS: Record<CurrencyCode, number> = {
+  IDR: 0,
+  USD: 2,
+  SGD: 2,
+  EUR: 2,
+};
 
-  // 2. Kalau bukan angka valid, kasih tau errornya
-  if (isNaN(numericValue)) {
-    throw new Error(`"${amount}" bukan angka yang valid`);
-  }
+// Dari yang diketik user ke satuan terkecil, contoh: 2.5 USD -> 250
+function toMinorUnit(amount: number, currencyCode: CurrencyCode): number {
+  return Math.round(amount * 10 ** DECIMALS[currencyCode]);
+}
 
-  // 3. Format sesuai currency
+// Dari satuan terkecil ke angka yang dibaca user, contoh: 250 USD -> 2.5
+function toMainUnit(amount: number, currencyCode: CurrencyCode): number {
+  return amount / 10 ** DECIMALS[currencyCode];
+}
+
+// Kelipatan angka yang boleh diketik di input, IDR tidak boleh desimal
+function getCurrencyStep(currencyCode: CurrencyCode): number {
+  return toMainUnit(1, currencyCode);
+}
+
+// amount dalam satuan terkecil, langsung dari backend
+function formatCurrency(amount: number, currencyCode: CurrencyCode): string {
   return new Intl.NumberFormat(LOCALE[currencyCode], {
     style: "currency",
     currency: currencyCode,
-  }).format(numericValue);
+    minimumFractionDigits: DECIMALS[currencyCode],
+    maximumFractionDigits: DECIMALS[currencyCode],
+  }).format(toMainUnit(amount, currencyCode));
 }
 
 // Contoh pemakaian:
-// formatCurrency("1500000", "IDR")  -> "Rp1.500.000"
-// formatCurrency("1500000.5", "USD") -> "$1,500,000.50"
-// formatCurrency("2500.75", "SGD")   -> "S$2,500.75"
-// formatCurrency("1500000", "EUR")   -> "1.500.000,00 €"
+// formatCurrency(1500000, "IDR")   -> "Rp 1.500.000"
+// formatCurrency(150000050, "USD") -> "$1,500,000.50"
+// formatCurrency(250075, "SGD")    -> "$2,500.75"
+// formatCurrency(150000000, "EUR") -> "1.500.000,00 €"
 
-export { formatCurrency };
+export { formatCurrency, getCurrencyStep, toMainUnit, toMinorUnit };
