@@ -1,26 +1,24 @@
 import { z } from "zod";
 
-const int4Max = 2_147_483_647;
-
 export const createInputProfileSchema = z.object({
   displayName: z
     .string()
-    .min(2, { message: "Display name must be at least 2 characters long" })
+    .trim()
+    // boleh dikosongkan, nanti yang tampil adalah nama user
+    .refine((val) => val.length !== 1, {
+      message: "Display name must be at least 2 characters long",
+    })
     .max(100, { message: "Display name must be at most 100 characters long" })
     .optional(),
   birthDate: z
     .string()
-    .transform((val) => {
-      if (!val) return undefined;
-      const date = new Date(val);
-      const unixTime = Math.floor(date.getTime() / 1000);
-      if (unixTime < 0 || unixTime > int4Max) {
-        throw new Error(
-          "Birth date must be a valid date between 1970 and 2038",
-        );
-      }
-      return unixTime;
+    .refine((val) => !val || new Date(val).getTime() <= Date.now(), {
+      message: "Birth date can't be in the future",
     })
+    // dikirim dalam detik, sebelum 1970 nilainya negatif
+    .transform((val) =>
+      val ? Math.floor(new Date(val).getTime() / 1000) : undefined,
+    )
     .optional(),
   profession: z.string().optional(),
   avatar: z
@@ -37,10 +35,10 @@ export type UpdateInputProfile = z.infer<typeof updateInputProfileSchema>;
 
 export type Profile = {
   id: string;
-  displayName: string;
-  birthDate: number;
-  avatarUrl: null | string;
-  profession: string;
+  displayName: string | null;
+  birthDate: number | null; // detik
+  avatarUrl: string | null;
+  profession: string | null;
   timezone: string;
   createdAt: number;
   updatedAt: number;

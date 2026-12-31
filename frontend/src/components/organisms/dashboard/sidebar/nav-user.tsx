@@ -103,7 +103,7 @@ export function NavUser() {
               </Avatar>
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium">
-                  {profileData?.data?.displayName ?? userData?.data?.name}
+                  {profileData?.data?.displayName || userData?.data?.name}
                 </span>
                 <span className="truncate text-xs">
                   {userData?.data?.email ?? "unknown"}
@@ -129,7 +129,7 @@ export function NavUser() {
                 </Avatar>
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-medium">
-                    {profileData?.data?.displayName ?? userData?.data?.name}
+                    {profileData?.data?.displayName || userData?.data?.name}
                   </span>
                   <span className="truncate text-xs">
                     {userData?.data?.email ?? "unknown"}

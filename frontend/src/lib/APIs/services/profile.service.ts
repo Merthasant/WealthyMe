@@ -7,6 +7,12 @@ import type {
 } from "@/lib/types/profile.type";
 import { toFormData } from "axios";
 
+// timeout lebih lama, karena backend meng-upload avatar nya dulu
+const formDataConfig = {
+  headers: { "Content-Type": "multipart/form-data" },
+  timeout: 60000,
+};
+
 // get profile
 export const getProfile = async (): Promise<ApiResponse<Profile | null>> => {
   const response = await instance.get<ApiResponse<Profile | null>>("/profile");
@@ -25,7 +31,7 @@ export const createProfile = async (
   const response = await instance.post<ApiResponse<Profile | null>>(
     "/profile",
     formData,
-    { headers: { "Content-Type": "multipart/form-data" } },
+    formDataConfig,
   );
   return response.data;
 };
@@ -43,7 +49,7 @@ export const updateProfile = async (
   const response = await instance.patch<ApiResponse<Profile | null>>(
     "/profile",
     formData,
-    { headers: { "Content-Type": "multipart/form-data" } },
+    formDataConfig,
   );
   return response.data;
 };

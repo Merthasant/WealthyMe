@@ -26,7 +26,13 @@ import {
 import professionsMock from "@/lib/mock/professions.mock";
 import timezonesMock from "@/lib/mock/timezones.mock";
 import { VenetianMask } from "lucide-react";
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ReactNode,
+} from "react";
 import CropperImage from "../cropper-image.molecule";
 import {
   createInputProfileSchema,
@@ -34,13 +40,9 @@ import {
 } from "@/lib/types/profile.type";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { getDefaultTimezone } from "@/lib/utils/date.utils";
 import { type z } from "zod";
 import { Label } from "@/components/ui/label";
 import defaultAvatar from "@/assets/default-avatar.webp";
-import { navigateTo } from "@/lib/utils/navigate.utils";
-import { createProfile } from "@/lib/APIs/services/profile.service";
-import { useMutation } from "@tanstack/react-query";
 import {
   Command,
   CommandDialog,
@@ -51,7 +53,36 @@ import {
 } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 
-export default function FormProfile() {
+interface FormProfileProps {
+  title: string;
+  description: string;
+  defaultValues: z.input<typeof createInputProfileSchema>;
+  submitLabel: string;
+  isPending: boolean;
+  errorMessage?: string;
+  successMessage?: string;
+  // khusus edit: avatar yang sudah tersimpan dan tombol hapusnya
+  currentAvatarUrl?: string | null;
+  avatarAction?: ReactNode;
+  onSubmit: (data: CreateInputProfile) => void;
+  // khusus create: lewati dulu dan isi profile nya nanti
+  onSkip?: () => void;
+}
+
+// dipakai untuk create dan edit profile
+export default function FormProfile({
+  title,
+  description,
+  defaultValues,
+  submitLabel,
+  isPending,
+  errorMessage,
+  successMessage,
+  currentAvatarUrl,
+  avatarAction,
+  onSubmit,
+  onSkip,
+}: FormProfileProps) {
   // avatar
   const [rawAvatar, setRawAvatar] = useState<File | null>(null);
   const [cropperOpen, setCropperOpen] = useState<boolean>(false);
@@ -75,21 +106,8 @@ export default function FormProfile() {
     z.output<typeof createInputProfileSchema>
   >({
     resolver: zodResolver(createInputProfileSchema),
-    defaultValues: {
-      displayName: undefined,
-      birthDate: undefined,
-      profession: undefined,
-      avatar: undefined,
-      timezone: getDefaultTimezone(),
-    },
-  });
-
-  const mutate = useMutation({
-    mutationFn: (data: CreateInputProfile) => createProfile(data),
-    onSuccess: (data) => {
-      console.log("Profile created successfully", data);
-      navigateTo("/dashboard");
-    },
+    // avatar harus ikut ditulis, kalau tidak form selalu dianggap sudah diubah
+    defaultValues: { avatar: undefined, ...defaultValues },
   });
 
   const onAvatarChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -97,6 +115,7 @@ export default function FormProfile() {
     if (!file) return;
     setRawAvatar(file);
     setCropperOpen(true);
+    event.target.value = ""; // supaya file yang sama bisa dipilih lagi
   };
 
   const onCropDone = (croppedFile: File) => {
@@ -109,30 +128,15 @@ export default function FormProfile() {
   const [isDetailedProfession, setIsDetailedProfession] =
     useState<boolean>(false);
 
-  const onSubmit = async (data: CreateInputProfile) => {
-    console.log("Form Data Submitted:", data);
-    await mutate.mutateAsync(data);
-    navigateTo("/dashboard");
-  };
-
-  const onCancel = async () => {
-    await mutate.mutateAsync({ timezone: getDefaultTimezone() });
-    navigateTo("/dashboard");
-  };
-
   return (
-    <div className="min-w-sm px-4 py-6">
-      <form onSubmit={form.handleSubmit(onSubmit)}>
+    <div className="w-full max-w-md px-4 py-6">
+      <form onSubmit={form.handleSubmit((data) => onSubmit(data))}>
         <FieldSet>
           <FieldLegend>
             <FieldTitle>
-              <h1 className="text-2xl text-primary font-bold">
-                Create Profile
-              </h1>
+              <h1 className="text-2xl text-primary font-bold">{title}</h1>
             </FieldTitle>
-            <FieldDescription>
-              Create your profile to get started with our services
-            </FieldDescription>
+            <FieldDescription>{description}</FieldDescription>
           </FieldLegend>
           <FieldGroup>
             {/* avatar image */}
@@ -141,12 +145,13 @@ export default function FormProfile() {
               htmlFor="avatar"
               className="w-32 h-32 rounded-full overflow-hidden bg-muted flex items-center shadow justify-center mx-auto mt-4 cursor-pointer hover:brightness-95 transition-colors"
             >
-              {avatarPreview ? (
-                <img src={avatarPreview} alt="Avatar" />
-              ) : (
-                <img src={defaultAvatar} alt="Default Avatar" />
-              )}
+              <img
+                src={avatarPreview ?? currentAvatarUrl ?? defaultAvatar}
+                alt="Avatar"
+                className="w-full h-full object-cover"
+              />
             </Label>
+            {avatarAction}
 
             {/* avatar */}
             <Controller
@@ -167,7 +172,9 @@ export default function FormProfile() {
                     <FieldError errors={[fieldState.error]} />
                   )}
                   <FieldDescription>
-                    You can upload your avatar later if you want, just leave it
+                    {avatarPreview
+                      ? "This photo will be used after you save"
+                      : "Optional, you can also upload it later"}
                   </FieldDescription>
                 </Field>
               )}
@@ -199,13 +206,16 @@ export default function FormProfile() {
             <Controller
               control={form.control}
               name="birthDate"
-              render={({ field: { onChange, value } }) => (
-                <Field>
+              render={({ field: { onChange, value }, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
                   <DatePicker
                     label="Birth Date"
                     onChange={onChange}
                     value={value}
                   />
+                  {fieldState.invalid && (
+                    <FieldError errors={[fieldState.error]} />
+                  )}
                 </Field>
               )}
             />
@@ -219,10 +229,13 @@ export default function FormProfile() {
                   <FieldLabel htmlFor="profession">Profession</FieldLabel>
                   <Select
                     onValueChange={(value) => field.onChange(value)}
-                    defaultValue={field.value}
+                    value={field.value ?? ""}
                   >
                     <SelectTrigger id="profession" className="w-full">
-                      <SelectValue placeholder="Select your profession" />
+                      {/* ditulis manual, karena pilihannya bisa ada di daftar "more..." */}
+                      <SelectValue placeholder="Select your profession">
+                        {field.value}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       {isDetailedProfession
@@ -246,6 +259,7 @@ export default function FormProfile() {
                             </SelectItem>
                           ))}
                       <Button
+                        type="button"
                         variant="outline"
                         className="w-full"
                         onClick={() =>
@@ -339,14 +353,28 @@ export default function FormProfile() {
                 </>
               )}
             />
+
+            {errorMessage && <FieldError>{errorMessage}</FieldError>}
+            {/* hilang lagi kalau form nya mulai diubah */}
+            {successMessage && !form.formState.isDirty && (
+              <p role="status" className="text-sm">
+                {successMessage}
+              </p>
+            )}
+
             <Field>
-              <Button variant={"outline"} onClick={onCancel}>
-                Cancel
-              </Button>
-              <Button disabled={form.formState.isSubmitting} type="submit">
-                {form.formState.isSubmitting
-                  ? "Creating Profile..."
-                  : "Create Profile"}
+              {onSkip && (
+                <Button
+                  type="button"
+                  variant={"outline"}
+                  disabled={isPending}
+                  onClick={onSkip}
+                >
+                  Skip for now
+                </Button>
+              )}
+              <Button type="submit" disabled={isPending}>
+                {isPending ? "Saving..." : submitLabel}
               </Button>
             </Field>
 
