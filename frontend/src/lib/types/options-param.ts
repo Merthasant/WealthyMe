@@ -31,8 +31,12 @@ export const accountOptionSchema = baseOptionSchema.extend({
   type: z.enum(accountTypeParam).default("all"),
 });
 
+const categoryTypeParam = ["income", "expense", "all"] as const;
+
+export type CategoryTypeParam = (typeof categoryTypeParam)[number];
+
 export const categoryOptionSchema = baseOptionSchema.extend({
-  type: z.enum(["income", "expense", "all"]).default("all"),
+  type: z.enum(categoryTypeParam).default("all"),
 });
 
 const transactionSortByParam = [

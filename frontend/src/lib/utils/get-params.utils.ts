@@ -1,7 +1,9 @@
 import type {
   AccountSoryByParam,
   AccountTypeParam,
+  CategoryTypeParam,
   SortOrderParam,
+  sortByParam,
 } from "../types/options-param";
 
 export const getNumberParam = (
@@ -50,5 +52,23 @@ export const getAccountTypeParam = (
     raw !== "all"
   )
     return "all";
+  return raw;
+};
+
+export const getSortByParam = (
+  searchParams: URLSearchParams,
+  fallback: sortByParam,
+): sortByParam => {
+  const raw = searchParams.get("sortBy"); // pasti key sortBy
+  if (raw !== "createdAt" && raw !== "updatedAt") return fallback;
+  return raw;
+};
+
+export const getCategoryTypeParam = (
+  searchParams: URLSearchParams,
+  fallback: CategoryTypeParam,
+): CategoryTypeParam => {
+  const raw = searchParams.get("type"); // pasti key type
+  if (raw !== "income" && raw !== "expense" && raw !== "all") return fallback;
   return raw;
 };

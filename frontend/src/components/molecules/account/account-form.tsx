@@ -1,3 +1,4 @@
+import ColorPicker from "@/components/molecules/color-picker.molecule";
 import { Button } from "@/components/ui/button";
 import {
   Field,
@@ -22,11 +23,8 @@ import {
   type AccountFormInput,
   type AccountFormOutput,
 } from "@/lib/types/account.type";
-import { cn } from "@/lib/utils";
-import { colorNameList, getColorClass } from "@/lib/utils/color.utils";
 import { getCurrencyStep } from "@/lib/utils/currency-format.utils";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Check } from "lucide-react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 
 interface AccountFormProps {
@@ -63,7 +61,7 @@ export default function AccountForm({
 
   return (
     <form
-      className="p-4 overflow-y-auto"
+      className="p-4 overflow-y-auto max-h-[75vh]"
       onSubmit={form.handleSubmit((data) => onSubmit(data))}
     >
       <FieldSet>
@@ -169,23 +167,7 @@ export default function AccountForm({
             render={({ field }) => (
               <Field>
                 <FieldLabel>Color</FieldLabel>
-                <div className="flex flex-wrap gap-2">
-                  {colorNameList.map((color) => (
-                    <button
-                      key={color}
-                      type="button"
-                      aria-label={color}
-                      aria-pressed={field.value === color}
-                      onClick={() => field.onChange(color)}
-                      className={cn(
-                        "grid place-items-center size-8 rounded-full text-white outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        getColorClass(color),
-                      )}
-                    >
-                      {field.value === color && <Check className="size-4" />}
-                    </button>
-                  ))}
-                </div>
+                <ColorPicker value={field.value} onChange={field.onChange} />
               </Field>
             )}
           />

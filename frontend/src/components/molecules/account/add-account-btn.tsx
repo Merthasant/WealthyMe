@@ -1,8 +1,6 @@
-import { useIsMobile } from "@/hooks/use-mobile";
+import CreateBtn from "../create-btn.molecule";
 import PopUpInput from "../pop-up-input.molecule";
 import AccountForm from "./account-form";
-import { Button } from "@/components/ui/button";
-import { Plus } from "lucide-react";
 import type { AccountFormOutput } from "@/lib/types/account.type";
 import { accountQueryKey, useCreateAccount } from "@/lib/queries/account.query";
 import { toMinorUnit } from "@/lib/utils/currency-format.utils";
@@ -11,7 +9,6 @@ import { useState } from "react";
 
 export default function CreateAccountBtn() {
   const queryClient = useQueryClient();
-  const isMobile = useIsMobile();
   const [isOpen, setIsOpen] = useState<boolean>(false);
 
   // create account mutation
@@ -44,23 +41,7 @@ export default function CreateAccountBtn() {
       openProp={isOpen}
       onOpenChangeProp={handleOpenChange}
       descriptionContent="Fill in the details to create a new account"
-      triggerComponent={
-        isMobile ? (
-          <Button className="fixed right-5 bottom-5 h-16 w-16 hover:w-fit hover:px-4 group rounded-full z-40 transition-all">
-            <span className="flex items-center gap-1 ">
-              <Plus className="size-7" />
-              <p className="hidden group-hover:block text-xl">Create</p>
-            </span>
-          </Button>
-        ) : (
-          <Button className="col-span-12 group-has-data-[collapsible=icon]/sidebar-wrapper:lg:col-span-2 w-fit h-fit ms-auto xl:col-span-2 lg:place-items-start px-4 py-2 mt-auto">
-            <span className="flex items-center gap-1">
-              <Plus />
-              <p>Create Account</p>
-            </span>
-          </Button>
-        )
-      }
+      triggerComponent={<CreateBtn label="Create Account" />}
     >
       <AccountForm
         defaultValues={{
