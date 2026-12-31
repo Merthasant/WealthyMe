@@ -10,22 +10,12 @@ import {
 } from "@/lib/types/transaction.type";
 import cloudinaryUtils from "@/lib/utils/cloudinary.utils";
 import { convertCurrency } from "@/lib/utils/currency.utils";
+import { getLastWeekRange } from "@/lib/utils/date.utils";
 import { NotFoundError } from "@/lib/utils/error.utils";
 import { createLogger } from "@/lib/utils/log.utils";
 import validationUtils from "@/lib/utils/validation.utils";
 
 const log = createLogger({ service: "transaction-service" });
-
-// semua waktu dalam milidetik, sama seperti createdAt dan updatedAt
-const defaultDate = (timeZone: string) => {
-  const timezoneDate = new Date().toLocaleDateString("en-US", {
-    timeZone,
-  });
-  const userDate = new Date(timezoneDate);
-  const oneWeekAgo = userDate.getTime() - 7 * 24 * 60 * 60 * 1000;
-
-  return [oneWeekAgo, Date.now()];
-};
 
 const transactionSelect: Prisma.TransactionSelect = {
   id: true,
@@ -165,7 +155,7 @@ const transactionService = {
 
     return await prisma.$transaction(async (tx) => {
       const timezone = await findUserTimezone(tx, accountId, userId);
-      const [oneWeekAgo, now] = defaultDate(timezone);
+      const [oneWeekAgo, now] = getLastWeekRange(timezone);
 
       const {
         page = 1,
@@ -222,7 +212,7 @@ const transactionService = {
 
     return await prisma.$transaction(async (tx) => {
       const timezone = await findUserTimezone(tx, accountId, userId);
-      const [oneWeekAgo, now] = defaultDate(timezone);
+      const [oneWeekAgo, now] = getLastWeekRange(timezone);
 
       const { type = "all", from_date = oneWeekAgo, to_date = now } = option;
 
@@ -261,18 +251,6 @@ const transactionService = {
     return { receiptUrl: undefined, receiptPublicId: undefined };
   },
 
-  // hapus file receipt di cloudinary saja
-  // dipanggil setelah db berhasil diupdate, jadi kalau gagal cukup dicatat di log
-  async deleteReceiptFile(publicId: string) {
-    try {
-      const result = await cloudinaryUtils.deleteFromCloudinary(publicId);
-      if (result?.result !== "ok")
-        log.warn({ publicId, result }, "receipt file is not deleted");
-    } catch (err) {
-      log.warn({ publicId, err }, "failed to delete receipt file");
-    }
-  },
-
   // delete receipt
   async deleteReceipt(id: string, accountId: string, userId: string) {
     validationUtils.requiredValue(id, "id");
@@ -298,7 +276,7 @@ const transactionService = {
       return { updated, publicId: transactionData.receiptPublicId };
     });
 
-    await transactionService.deleteReceiptFile(publicId);
+    await cloudinaryUtils.tryDeleteFromCloudinary(publicId);
     return updated;
   },
 
@@ -397,8 +375,8 @@ const transactionService = {
     });
 
     // receipt lama hanya dihapus kalau ada receipt baru
-    if (dto.receiptPublicId !== undefined && oldReceipt)
-      await transactionService.deleteReceiptFile(oldReceipt);
+    if (dto.receiptPublicId !== undefined)
+      await cloudinaryUtils.tryDeleteFromCloudinary(oldReceipt);
 
     return updated;
   },
@@ -477,7 +455,7 @@ const transactionService = {
     });
 
     // delete receipt in cloudinary jika exist
-    if (publicId) await transactionService.deleteReceiptFile(publicId);
+    await cloudinaryUtils.tryDeleteFromCloudinary(publicId);
     return deleted;
   },
 };

@@ -1,4 +1,5 @@
 import { catchAllErrors } from "@/lib/utils/error.utils";
+import cloudinaryUtils from "@/lib/utils/cloudinary.utils";
 import responseUtils from "@/lib/utils/response.utils";
 import { Request, Response } from "express";
 import transactionService from "./transaction.service";
@@ -128,20 +129,26 @@ const transactionController = {
     try {
       const { receiptUrl, receiptPublicId } =
         await transactionService.uploadReceipt(file);
-      const dto = await transactionService.create(
-        {
-          amount,
-          categoryId,
-          transactionAt,
-          currencyCode,
-          type,
-          note,
-          receiptUrl,
-          receiptPublicId,
-        },
-        accountId,
-        userId,
-      );
+      const dto = await transactionService
+        .create(
+          {
+            amount,
+            categoryId,
+            transactionAt,
+            currencyCode,
+            type,
+            note,
+            receiptUrl,
+            receiptPublicId,
+          },
+          accountId,
+          userId,
+        )
+        .catch(async (err) => {
+          // file yang baru di upload tidak jadi dipakai
+          await cloudinaryUtils.tryDeleteFromCloudinary(receiptPublicId);
+          throw err;
+        });
       return responseUtils.success(
         res,
         201,
@@ -176,7 +183,7 @@ const transactionController = {
     if (
       !amount &&
       !categoryId &&
-      !note &&
+      note === undefined &&
       !file &&
       !transactionAt &&
       !type &&
@@ -199,21 +206,27 @@ const transactionController = {
       const { receiptUrl, receiptPublicId } =
         await transactionService.uploadReceipt(file);
 
-      const dto = await transactionService.updateById(
-        {
-          amount,
-          categoryId,
-          note,
-          receiptUrl,
-          receiptPublicId,
-          currencyCode,
-          transactionAt,
-          type,
-        },
-        id,
-        accountId,
-        userId,
-      );
+      const dto = await transactionService
+        .updateById(
+          {
+            amount,
+            categoryId,
+            note,
+            receiptUrl,
+            receiptPublicId,
+            currencyCode,
+            transactionAt,
+            type,
+          },
+          id,
+          accountId,
+          userId,
+        )
+        .catch(async (err) => {
+          // file yang baru di upload tidak jadi dipakai
+          await cloudinaryUtils.tryDeleteFromCloudinary(receiptPublicId);
+          throw err;
+        });
       return responseUtils.success(
         res,
         200,

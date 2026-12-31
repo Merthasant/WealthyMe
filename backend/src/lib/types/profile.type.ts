@@ -1,4 +1,5 @@
 import z from "zod";
+import { isValidTimezone } from "../utils/date.utils";
 
 export const createProfileSchema = z.object({
   displayName: z.string().optional(),
@@ -10,7 +11,9 @@ export const createProfileSchema = z.object({
   profession: z.string().optional(),
   avatarUrl: z.string().optional(),
   avatarPublicId: z.string().optional(),
-  timezone: z.string({ message: "timezone is required" }),
+  timezone: z
+    .string({ message: "timezone is required" })
+    .refine(isValidTimezone, { message: "invalid timezone" }),
 });
 
 export const updateProfileSchema = createProfileSchema.partial();

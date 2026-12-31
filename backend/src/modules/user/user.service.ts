@@ -2,7 +2,11 @@ import { Prisma } from "@/generated/prisma/browser";
 import { prisma } from "@/lib/prisma";
 import { BaseOptionParams } from "@/lib/types/params.type";
 import { CreateUserDTO, UpdateUserDTO } from "@/lib/types/user.type.js";
-import { NotFoundError, ValidationError } from "@/lib/utils/error.utils.js";
+import {
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+} from "@/lib/utils/error.utils.js";
 import { createLogger } from "@/lib/utils/log.utils";
 import validationUtils from "@/lib/utils/validation.utils.js";
 import argon2 from "argon2";
@@ -154,7 +158,7 @@ const userService = {
       });
       log.info({ existingEmail }, "Checking if email already exists");
       // validation email is exist
-      if (existingEmail) throw new ValidationError("email is exist!");
+      if (existingEmail) throw new ConflictError("email is exist!");
       // hash passsword
       const hashed = await argon2.hash(password);
       log.info("Password hashed successfully");
@@ -185,6 +189,14 @@ const userService = {
       });
       log.info({ existingUser }, "Checking if user exists");
       if (!existingUser) throw new NotFoundError("user not found");
+      // email baru tidak boleh milik user lain
+      if (email !== undefined) {
+        const existingEmail = await tx.user.findFirst({
+          where: { email, id: { not: id } },
+          select: { id: true },
+        });
+        if (existingEmail) throw new ConflictError("email is exist!");
+      }
       let hashed: string | undefined = undefined;
       if (password) {
         if (!confPassword)

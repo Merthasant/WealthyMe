@@ -4,7 +4,7 @@ const baseSortByOption = ["createdAt", "updatedAt"] as const;
 
 export const baseOptionSchema = z.object({
   page: z.coerce.number().int().positive().default(1),
-  limit: z.coerce.number().int().positive().default(10),
+  limit: z.coerce.number().int().positive().max(100).default(10),
   search: z.string().default(""),
   sortBy: z.enum(["createdAt", "updatedAt"]).default("updatedAt"),
   sortOrder: z.enum(["asc", "desc"]).default("asc"),

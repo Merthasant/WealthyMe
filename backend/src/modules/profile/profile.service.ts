@@ -2,7 +2,7 @@ import { Prisma } from "@/generated/prisma/browser";
 import { prisma } from "@/lib/prisma";
 import { CreateProfileDTO, UpdateProfileDTO } from "@/lib/types/profile.type";
 import cloudinaryUtils from "@/lib/utils/cloudinary.utils";
-import { NotFoundError } from "@/lib/utils/error.utils";
+import { ConflictError, NotFoundError } from "@/lib/utils/error.utils";
 import { createLogger } from "@/lib/utils/log.utils";
 import validationUtils from "@/lib/utils/validation.utils";
 
@@ -56,9 +56,11 @@ const profileService = {
       // validation user
       const userData = await tx.user.findUnique({
         where: { id: userId },
-        select: { id: true },
+        select: { id: true, profile: { select: { id: true } } },
       });
       if (!userData) throw new NotFoundError("user not found!");
+      // satu user hanya boleh punya satu profile
+      if (userData.profile) throw new ConflictError("profile is exist!");
 
       log.info({ userId }, "Creating profile for user");
       return await tx.profile.create({
@@ -72,7 +74,7 @@ const profileService = {
   async updateById(dto: UpdateProfileDTO, userId: string) {
     validationUtils.requiredValue(userId, "user id");
     log.info({ dto, userId }, "Updating profile for user");
-    return await prisma.$transaction(async (tx) => {
+    const { updated, oldAvatar } = await prisma.$transaction(async (tx) => {
       // ambil data user dan profile dengan 1 query
       const userData = await tx.user.findUnique({
         where: { id: userId },
@@ -80,7 +82,7 @@ const profileService = {
           id: true,
           profile: {
             where: { userId },
-            select: { id: true },
+            select: { id: true, avatarPublicId: true },
           },
         },
       });
@@ -105,12 +107,19 @@ const profileService = {
       };
       log.info({ container }, "Updating profile data for user");
 
-      return await tx.profile.update({
+      const updated = await tx.profile.update({
         where: { id: profileData.id },
         data: container,
         select: profileSelect,
       });
+      return { updated, oldAvatar: profileData.avatarPublicId };
     });
+
+    // avatar lama baru dihapus setelah avatar baru berhasil disimpan
+    if (dto.avatarPublicId !== undefined)
+      await cloudinaryUtils.tryDeleteFromCloudinary(oldAvatar);
+
+    return updated;
   },
 
   // upload avatar to cloudinary
@@ -126,21 +135,10 @@ const profileService = {
     return { avatarUrl: undefined, avatarPublicId: undefined };
   },
 
-  async getAvatarPublicIdByUserId(userId: string) {
-    validationUtils.requiredValue(userId, "user id");
-
-    const profileData = await prisma.profile.findUnique({
-      where: { userId },
-      select: { avatarPublicId: true },
-    });
-    log.info({ profileData }, "Retrieved avatar public ID for user");
-    return profileData?.avatarPublicId;
-  },
-
   async deleteAvatarOnly(userId: string) {
     validationUtils.requiredValue(userId, "user id");
 
-    return await prisma.$transaction(async (tx) => {
+    const { updated, oldAvatar } = await prisma.$transaction(async (tx) => {
       // ambil data user dan profile dengan 1 query
       const userData = await tx.user.findUnique({
         where: { id: userId },
@@ -160,24 +158,17 @@ const profileService = {
       const profileData = userData.profile;
       if (!profileData) throw new NotFoundError("profile not found!");
       log.info({ profileData }, "Retrieved profile data for user");
-      if (profileData.avatarPublicId) {
-        const result = await cloudinaryUtils.deleteFromCloudinary(
-          profileData.avatarPublicId,
-        );
-        log.info({ result }, "Deleted avatar from Cloudinary");
-        if (!result || result.result === "not found") {
-          throw new NotFoundError(
-            `Avatar not found in Cloudinary: ${profileData.avatarPublicId}`,
-          );
-        }
-      }
 
-      return await tx.profile.update({
+      const updated = await tx.profile.update({
         where: { id: profileData.id },
         data: { avatarPublicId: null, avatarUrl: null },
         select: profileSelect,
       });
+      return { updated, oldAvatar: profileData.avatarPublicId };
     });
+
+    await cloudinaryUtils.tryDeleteFromCloudinary(oldAvatar);
+    return updated;
   },
 
   // belum di pakai, entah dipakai atau enggak

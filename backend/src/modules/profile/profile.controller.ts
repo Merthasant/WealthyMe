@@ -43,17 +43,23 @@ const profileController = {
       const { avatarPublicId, avatarUrl } =
         await profileService.uploadAvatar(file);
 
-      const dto = await profileService.create(
-        {
-          timezone,
-          avatarUrl,
-          avatarPublicId,
-          birthDate,
-          displayName,
-          profession,
-        },
-        userId,
-      );
+      const dto = await profileService
+        .create(
+          {
+            timezone,
+            avatarUrl,
+            avatarPublicId,
+            birthDate,
+            displayName,
+            profession,
+          },
+          userId,
+        )
+        .catch(async (err) => {
+          // file yang baru di upload tidak jadi dipakai
+          await cloudinaryUtils.tryDeleteFromCloudinary(avatarPublicId);
+          throw err;
+        });
       return responseUtils.success(
         res,
         201,
@@ -110,36 +116,39 @@ const profileController = {
     const { timezone, birthDate, displayName, profession } =
       req.validatedBody as UpdateProfileDTO;
 
-    if (!timezone && !file && !birthDate && !displayName && !profession)
+    if (
+      !timezone &&
+      !file &&
+      birthDate === undefined &&
+      !displayName &&
+      !profession
+    )
       return responseUtils.error(
         res,
         400,
         "at least one data must be required!",
       );
     try {
-      // hapus data avatar lama jika ada file baru yang diupload
-      if (file) {
-        const oldAvatarPublicId =
-          await profileService.getAvatarPublicIdByUserId(userId);
-        if (oldAvatarPublicId) {
-          await cloudinaryUtils.deleteFromCloudinary(oldAvatarPublicId);
-        }
-      }
-
       const { avatarPublicId, avatarUrl } =
         await profileService.uploadAvatar(file);
 
-      const dto = await profileService.updateById(
-        {
-          avatarUrl,
-          avatarPublicId,
-          birthDate,
-          displayName,
-          profession,
-          timezone,
-        },
-        userId,
-      );
+      const dto = await profileService
+        .updateById(
+          {
+            avatarUrl,
+            avatarPublicId,
+            birthDate,
+            displayName,
+            profession,
+            timezone,
+          },
+          userId,
+        )
+        .catch(async (err) => {
+          // file yang baru di upload tidak jadi dipakai
+          await cloudinaryUtils.tryDeleteFromCloudinary(avatarPublicId);
+          throw err;
+        });
       return responseUtils.success(
         res,
         200,

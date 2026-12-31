@@ -5,6 +5,7 @@ import router from "./routes";
 import bodyParser from "body-parser";
 import cookieParser from "cookie-parser";
 import { httpLogger } from "./lib/utils/log.utils";
+import errorMiddleware from "./middlewares/error.middleware";
 
 const app = express();
 
@@ -40,5 +41,6 @@ const bigIntReplacer = (_key: string, value: unknown) => {
 };
 app.set("json replacer", bigIntReplacer);
 app.use("/api", router);
+app.use(errorMiddleware);
 
 export default app;

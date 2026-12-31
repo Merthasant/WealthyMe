@@ -132,7 +132,7 @@ Server akan berjalan di `http://localhost:8000`
 npm run build
 ```
 
-Output build ada di folder `build/`.
+Output build ada di folder `dist/`.
 
 ---
 

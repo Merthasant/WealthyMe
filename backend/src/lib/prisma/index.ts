@@ -2,15 +2,15 @@ import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../../generated/prisma/client";
 
-const now = Math.floor(Date.now()); // convert date ke unix tanpa bagi lebih detail
-
 const connectionString = `${process.env.DATABASE_URL}`;
 
 const adapter = new PrismaPg({ connectionString });
+// unix dalam milidetik, dihitung di setiap query supaya waktunya selalu terbaru
 const prisma = new PrismaClient({ adapter }).$extends({
   query: {
     $allModels: {
       async create({ args, query }) {
+        const now = Date.now();
         args.data = {
           ...args.data,
           createdAt: now,
@@ -19,6 +19,7 @@ const prisma = new PrismaClient({ adapter }).$extends({
         return query(args);
       },
       async createMany({ args, query }) {
+        const now = Date.now();
         const data = Array.isArray(args.data) ? args.data : [args.data];
         args.data = data.map((item) => ({
           ...item,
@@ -28,6 +29,7 @@ const prisma = new PrismaClient({ adapter }).$extends({
         return query(args);
       },
       async update({ args, query }) {
+        const now = Date.now();
         args.data = {
           ...args.data,
           updatedAt: now,
@@ -35,6 +37,7 @@ const prisma = new PrismaClient({ adapter }).$extends({
         return query(args);
       },
       async updateMany({ args, query }) {
+        const now = Date.now();
         args.data = {
           ...args.data,
           updatedAt: now,
@@ -42,6 +45,7 @@ const prisma = new PrismaClient({ adapter }).$extends({
         return query(args);
       },
       async upsert({ args, query }) {
+        const now = Date.now();
         args.create = {
           ...args.create,
           createdAt: now,

@@ -48,7 +48,8 @@ const validationMiddleware = {
             res,
             400,
             "validation error",
-            z.treeifyError(result.error).errors,
+            null,
+            z.treeifyError(result.error),
           );
         }
         req.validatedQuery = result.data;
