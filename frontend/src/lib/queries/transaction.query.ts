@@ -9,11 +9,15 @@ import {
   deleteReceipt,
   deleteTransaction,
   getAllTransactions,
+  getTransactionChart,
   restoreTransaction,
   updateTransaction,
 } from "../APIs/services/transaction.service";
 import type { MutationConfig, QueryConfig } from "../types/query.type";
-import type { TransactionListParams } from "../types/transaction.type";
+import type {
+  TransactionChartParams,
+  TransactionListParams,
+} from "../types/transaction.type";
 import { accountQueryKey } from "./account.query";
 
 // awalan semua query transaction
@@ -42,6 +46,29 @@ type UseGetAllTransactionParams = {
 export const useGetAllTransaction = (params: UseGetAllTransactionParams) => {
   return useQuery({
     ...getQueryOptionsAllTransaction(params.optionParams),
+    ...params.queryConfig,
+  });
+};
+
+// get data grafik
+
+const getQueryOptionsTransactionChart = (params: TransactionChartParams) => {
+  return queryOptions({
+    queryKey: [...transactionQueryKey, "chart", params],
+    queryFn: () => getTransactionChart(params),
+  });
+};
+
+type UseGetTransactionChartParams = {
+  queryConfig?: QueryConfig<typeof getQueryOptionsTransactionChart>;
+  optionParams: TransactionChartParams;
+};
+
+export const useGetTransactionChart = (
+  params: UseGetTransactionChartParams,
+) => {
+  return useQuery({
+    ...getQueryOptionsTransactionChart(params.optionParams),
     ...params.queryConfig,
   });
 };

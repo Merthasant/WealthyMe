@@ -49,10 +49,30 @@ function formatCurrency(amount: number, currencyCode: CurrencyCode): string {
   }).format(toMainUnit(amount, currencyCode));
 }
 
+// Versi pendek untuk angka di grafik, contoh: 1500000 IDR -> "Rp 1,5 jt"
+function formatCompactCurrency(
+  amount: number,
+  currencyCode: CurrencyCode,
+): string {
+  return new Intl.NumberFormat(LOCALE[currencyCode], {
+    style: "currency",
+    currency: currencyCode,
+    notation: "compact",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(toMainUnit(amount, currencyCode));
+}
+
 // Contoh pemakaian:
 // formatCurrency(1500000, "IDR")   -> "Rp 1.500.000"
 // formatCurrency(150000050, "USD") -> "$1,500,000.50"
 // formatCurrency(250075, "SGD")    -> "$2,500.75"
 // formatCurrency(150000000, "EUR") -> "1.500.000,00 €"
 
-export { formatCurrency, getCurrencyStep, toMainUnit, toMinorUnit };
+export {
+  formatCompactCurrency,
+  formatCurrency,
+  getCurrencyStep,
+  toMainUnit,
+  toMinorUnit,
+};

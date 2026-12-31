@@ -1,26 +1,21 @@
+import NoAccount from "@/components/molecules/account/no-account";
 import Pagination from "@/components/molecules/pagination.molecule";
 import UndoDelete from "@/components/molecules/transaction/undo-delete";
 import TransactionDataContainer from "@/components/organisms/transaction/transaction-data-container";
 import TransactionFilters from "@/components/organisms/transaction/transaction-filters";
 import TransactionScope from "@/components/organisms/transaction/transaction-scope";
-import { Button } from "@/components/ui/button";
-import { useGetAllAccount } from "@/lib/queries/account.query";
+import { useTransactionScope } from "@/hooks/use-transaction-scope";
 import { useGetAllTransaction } from "@/lib/queries/transaction.query";
 import type { TransactionIds } from "@/lib/types/transaction.type";
-import {
-  getDaysAgo,
-  toEndOfDay,
-  toStartOfDay,
-} from "@/lib/utils/date-input.utils";
+import { toEndOfDay, toStartOfDay } from "@/lib/utils/date-input.utils";
 import {
   getCategoryTypeParam,
-  getDateParam,
   getNumberParam,
   getSortOrderParam,
   getTransactionSortByParam,
 } from "@/lib/utils/get-params.utils";
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 
 export default function TransactionListPage() {
   const [searchParams] = useSearchParams();
@@ -35,26 +30,9 @@ export default function TransactionListPage() {
   const sortBy = getTransactionSortByParam(searchParams, "transactionAt");
   const sortOrder = getSortOrderParam(searchParams, "desc");
   const type = getCategoryTypeParam(searchParams, "all");
-  const from = getDateParam(searchParams, "from", getDaysAgo(30));
-  const to = getDateParam(searchParams, "to", getDaysAgo(0));
 
-  // get all accounts data untuk pilihan account
-  const accountQuery = useGetAllAccount({
-    optionParams: {
-      page: 1,
-      limit: 100,
-      search: "",
-      sortBy: "createdAt",
-      sortOrder: "asc",
-      type: "all",
-    },
-  });
-  const accounts = accountQuery.data?.data ?? [];
-
-  // account di URL, kalau tidak ada memakai account pertama
-  const accountIdParam = searchParams.get("accountId");
-  const account =
-    accounts.find((item) => item.id === accountIdParam) ?? accounts[0];
+  // account dan rentang tanggal
+  const { accountQuery, accounts, account, from, to } = useTransactionScope();
   const accountId = account?.id ?? "";
 
   const optionParams = {
@@ -74,15 +52,7 @@ export default function TransactionListPage() {
     queryConfig: { enabled: !!account },
   });
 
-  if (accountQuery.isSuccess && !account)
-    return (
-      <section className="flex flex-col items-center gap-3 py-16 text-sm">
-        <p>You need an account before adding transactions.</p>
-        <Button asChild>
-          <Link to="/dashboard/accounts">Create an account</Link>
-        </Button>
-      </section>
-    );
+  if (accountQuery.isSuccess && !account) return <NoAccount />;
 
   return (
     <section className="flex flex-col px-4 divide-y divide-accent group-has-data-[collapsible=icon]/sidebar-wrapper:py-4">

@@ -1,6 +1,8 @@
 import type { ApiResponse } from "@/lib/types/api.type";
 import type {
+  ChartTransaction,
   CreateTransactionDTO,
+  TransactionChartParams,
   TransactionIds,
   TransactionListParams,
   Transactions,
@@ -29,6 +31,17 @@ export const getAllTransactions = async (
 ): Promise<ApiResponse<Transactions[]>> => {
   const res = await instance.get<ApiResponse<Transactions[]>>(
     "/transaction/datatable",
+    { params },
+  );
+  return res.data;
+};
+
+// get data grafik
+export const getTransactionChart = async (
+  params: TransactionChartParams,
+): Promise<ApiResponse<ChartTransaction[]>> => {
+  const res = await instance.get<ApiResponse<ChartTransaction[]>>(
+    "/transaction/chart",
     { params },
   );
   return res.data;

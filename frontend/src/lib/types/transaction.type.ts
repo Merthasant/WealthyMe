@@ -2,7 +2,10 @@ import z from "zod";
 import { toMinorUnit } from "../utils/currency-format.utils";
 import { currencyCodeList, type CurrencyCode } from "./account.type";
 import type { Categories } from "./category.type";
-import type { TransactionOptionParams } from "./options-param";
+import type {
+  TransactionChartOptionParams,
+  TransactionOptionParams,
+} from "./options-param";
 
 export const transactionTypeList = ["income", "expense"] as const;
 export type TransactionType = (typeof transactionTypeList)[number];
@@ -26,6 +29,12 @@ export type Transactions = {
   updatedAt: number;
 };
 
+// data untuk grafik, urut dari yang paling lama
+export type ChartTransaction = Pick<
+  Transactions,
+  "amount" | "amountInIdr" | "type" | "currencyCode" | "transactionAt"
+>;
+
 // yang dikirim ke backend
 export type CreateTransactionDTO = {
   amount: number;
@@ -41,6 +50,10 @@ export type UpdateTransactionDTO = Partial<CreateTransactionDTO>;
 // transaction selalu milik satu account, jadi backend butuh keduanya
 export type TransactionIds = { transactionId: string; accountId: string };
 export type TransactionListParams = TransactionOptionParams & {
+  accountId: string;
+};
+
+export type TransactionChartParams = TransactionChartOptionParams & {
   accountId: string;
 };
 
