@@ -21,7 +21,9 @@ const transactionSelect: Prisma.TransactionSelect = {
   id: true,
   amount: true,
   amountInIdr: true,
-  category: { select: { name: true } },
+  category: {
+    select: { id: true, name: true, iconName: true, colorName: true },
+  },
   type: true,
   transactionAt: true,
   note: true,

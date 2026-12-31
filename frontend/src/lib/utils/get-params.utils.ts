@@ -3,6 +3,7 @@ import type {
   AccountTypeParam,
   CategoryTypeParam,
   SortOrderParam,
+  TransactionSortByParam,
   sortByParam,
 } from "../types/options-param";
 
@@ -71,4 +72,30 @@ export const getCategoryTypeParam = (
   const raw = searchParams.get("type"); // pasti key type
   if (raw !== "income" && raw !== "expense" && raw !== "all") return fallback;
   return raw;
+};
+
+export const getTransactionSortByParam = (
+  searchParams: URLSearchParams,
+  fallback: TransactionSortByParam,
+): TransactionSortByParam => {
+  const raw = searchParams.get("sortBy"); // pasti key sortBy
+  if (
+    raw !== "createdAt" &&
+    raw !== "updatedAt" &&
+    raw !== "amount" &&
+    raw !== "transactionAt"
+  )
+    return fallback;
+  return raw;
+};
+
+// tanggal di URL berbentuk 2026-12-31, selain itu memakai fallback
+export const getDateParam = (
+  searchParams: URLSearchParams,
+  key: string,
+  fallback: string,
+): string => {
+  const raw = searchParams.get(key);
+  if (raw === null || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return fallback;
+  return Number.isNaN(Date.parse(raw)) ? fallback : raw;
 };

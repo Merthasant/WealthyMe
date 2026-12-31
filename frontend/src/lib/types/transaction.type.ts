@@ -1,0 +1,80 @@
+import z from "zod";
+import { toMinorUnit } from "../utils/currency-format.utils";
+import { currencyCodeList, type CurrencyCode } from "./account.type";
+import type { Categories } from "./category.type";
+import type { TransactionOptionParams } from "./options-param";
+
+export const transactionTypeList = ["income", "expense"] as const;
+export type TransactionType = (typeof transactionTypeList)[number];
+
+// amount dalam satuan terkecil, transactionAt dalam milidetik
+export type Transactions = {
+  id: string;
+  amount: number;
+  amountInIdr: number;
+  // null kalau category nya sudah dihapus
+  category: Pick<
+    Categories,
+    "id" | "name" | "iconName" | "colorName"
+  > | null;
+  type: TransactionType;
+  transactionAt: number;
+  note: string | null;
+  currencyCode: CurrencyCode;
+  receiptUrl: string | null;
+  createdAt: number;
+  updatedAt: number;
+};
+
+// yang dikirim ke backend
+export type CreateTransactionDTO = {
+  amount: number;
+  type: TransactionType;
+  transactionAt: number;
+  categoryId: string;
+  currencyCode: CurrencyCode;
+  note: string;
+  receipt?: File;
+};
+export type UpdateTransactionDTO = Partial<CreateTransactionDTO>;
+
+// transaction selalu milik satu account, jadi backend butuh keduanya
+export type TransactionIds = { transactionId: string; accountId: string };
+export type TransactionListParams = TransactionOptionParams & {
+  accountId: string;
+};
+
+const maxAmount = 9_000_000_000_000; // satuan terkecil, sama dengan backend
+const maxReceiptSize = 20 * 1024 * 1024; // 20 mb, sama dengan backend
+
+// yang diisi user di form, amount masih angka biasa (2.5 = $2.50)
+export const transactionFormSchema = z
+  .object({
+    amount: z.coerce
+      .number<string | number>({ message: "amount must be a number" })
+      .positive({ message: "amount must be greater than 0" }),
+    type: z.enum(transactionTypeList),
+    transactionAt: z.string().min(1, { message: "date is required" }),
+    categoryId: z.string().min(1, { message: "category is required" }),
+    currencyCode: z.enum(currencyCodeList),
+    note: z
+      .string()
+      .trim()
+      .max(255, { message: "note must be at most 255 characters" }),
+    receipt: z
+      .instanceof(File)
+      .refine((file) => file.type.startsWith("image/"), {
+        message: "receipt must be an image",
+      })
+      .refine((file) => file.size <= maxReceiptSize, {
+        message: "receipt must be at most 20 MB",
+      })
+      .optional(),
+  })
+  .refine((data) => toMinorUnit(data.amount, data.currencyCode) <= maxAmount, {
+    message: "amount is too large",
+    path: ["amount"],
+  });
+
+export type TransactionFormInput = z.input<typeof transactionFormSchema>;
+export type TransactionFormOutput = z.output<typeof transactionFormSchema>;

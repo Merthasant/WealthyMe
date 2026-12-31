@@ -28,7 +28,7 @@ export default function CreateBtn({ label, ...props }: CreateBtnProps) {
 
   return (
     <Button
-      className="col-span-12 group-has-data-[collapsible=icon]/sidebar-wrapper:lg:col-span-2 w-fit h-fit ms-auto xl:col-span-2 lg:place-items-start px-4 py-2 mt-auto"
+      className="col-span-12 group-has-data-[collapsible=icon]/sidebar-wrapper:lg:col-span-2 w-fit h-fit justify-self-end xl:col-span-2 lg:place-items-start px-4 py-2 mt-auto"
       {...props}
     >
       <span className="flex items-center gap-1">

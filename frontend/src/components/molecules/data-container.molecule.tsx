@@ -10,6 +10,8 @@ interface DataContainerProps extends ChildrenProps {
   errorMessage: string;
   emptyMessage: string;
   skeletonClassName?: string;
+  // list: children disusun ke bawah, misal untuk table
+  layout?: "grid" | "list";
   onRetry: () => void;
 }
 
@@ -21,17 +23,20 @@ export default function DataContainer({
   errorMessage,
   emptyMessage,
   skeletonClassName,
+  layout = "grid",
   onRetry,
   children,
 }: DataContainerProps) {
+  const Box = layout === "grid" ? DataGrid : DataList;
+
   if (isLoading)
     return (
       <Container>
-        <DataGrid>
+        <Box>
           {Array.from({ length: 6 }, (_, index) => (
             <Skeleton key={index} className={cn("h-44", skeletonClassName)} />
           ))}
-        </DataGrid>
+        </Box>
       </Container>
     );
 
@@ -58,7 +63,7 @@ export default function DataContainer({
 
   return (
     <Container>
-      <DataGrid>{children}</DataGrid>
+      <Box>{children}</Box>
     </Container>
   );
 }
@@ -77,4 +82,8 @@ const DataGrid = ({ children }: ChildrenProps) => {
       {children}
     </section>
   );
+};
+
+const DataList = ({ children }: ChildrenProps) => {
+  return <section className="flex flex-col gap-3">{children}</section>;
 };

@@ -1,0 +1,87 @@
+import { DynamicIcon } from "@/components/dynamic-icon";
+import { Button } from "@/components/ui/button";
+import { TableCell, TableRow } from "@/components/ui/table";
+import type { TransactionIds, Transactions } from "@/lib/types/transaction.type";
+import { cn } from "@/lib/utils";
+import { getCategoryIcon } from "@/lib/utils/category-icon.utils";
+import { getColorClass } from "@/lib/utils/color.utils";
+import { formatCurrency } from "@/lib/utils/currency-format.utils";
+import { format } from "date-fns";
+import { ReceiptText } from "lucide-react";
+import DeleteTransactionBtn from "./delete-transaction-btn";
+import EditTransactionBtn from "./edit-transaction-btn";
+
+interface TransactionRowProps {
+  data: Transactions;
+  accountId: string;
+  onDeleted: (ids: TransactionIds) => void;
+}
+
+export default function TransactionRow({
+  data,
+  accountId,
+  onDeleted,
+}: TransactionRowProps) {
+  const { category } = data;
+  const isIncome = data.type === "income";
+  const date = format(new Date(data.transactionAt), "d MMM yyyy, HH:mm");
+
+  return (
+    <TableRow>
+      <TableCell className="w-full max-w-0">
+        <div className="flex items-center gap-3">
+          <DynamicIcon
+            name={getCategoryIcon(category?.iconName ?? "")}
+            className={cn(
+              "min-w-9 min-h-9 text-white p-2 rounded-xl",
+              category ? getColorClass(category.colorName) : "bg-gray-600",
+            )}
+          />
+          <div className="min-w-0">
+            <p className="text-sm font-bold truncate">
+              {category?.name ?? "No category"}
+            </p>
+            {data.note && (
+              <p className="text-muted-foreground truncate">{data.note}</p>
+            )}
+            {/* di mobile kolom date disembunyikan */}
+            <p className="text-muted-foreground sm:hidden">{date}</p>
+          </div>
+        </div>
+      </TableCell>
+      <TableCell className="hidden sm:table-cell text-muted-foreground">
+        {date}
+      </TableCell>
+      <TableCell
+        className={cn(
+          "text-right text-sm font-bold tabular-nums",
+          isIncome && "text-green-700 dark:text-green-400",
+        )}
+      >
+        {isIncome ? "+" : "-"}
+        {formatCurrency(data.amount, data.currencyCode)}
+      </TableCell>
+      <TableCell>
+        <div className="flex justify-end">
+          {data.receiptUrl && (
+            <Button variant={"ghost"} size={"icon-lg"} asChild>
+              <a
+                href={data.receiptUrl}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="View receipt"
+              >
+                <ReceiptText />
+              </a>
+            </Button>
+          )}
+          <EditTransactionBtn data={data} accountId={accountId} />
+          <DeleteTransactionBtn
+            ids={{ transactionId: data.id, accountId }}
+            onDeleted={onDeleted}
+          />
+        </div>
+      </TableCell>
+    </TableRow>
+  );
+}

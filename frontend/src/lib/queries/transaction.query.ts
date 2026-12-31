@@ -1,0 +1,114 @@
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  type QueryClient,
+} from "@tanstack/react-query";
+import {
+  createTransaction,
+  deleteReceipt,
+  deleteTransaction,
+  getAllTransactions,
+  restoreTransaction,
+  updateTransaction,
+} from "../APIs/services/transaction.service";
+import type { MutationConfig, QueryConfig } from "../types/query.type";
+import type { TransactionListParams } from "../types/transaction.type";
+import { accountQueryKey } from "./account.query";
+
+// awalan semua query transaction
+export const transactionQueryKey = ["transaction"];
+
+// balance account dihitung dari transaction, jadi data account ikut di refresh
+export const refreshTransactions = (queryClient: QueryClient) => {
+  queryClient.invalidateQueries({ queryKey: transactionQueryKey });
+  queryClient.invalidateQueries({ queryKey: accountQueryKey });
+};
+
+// get all transaction
+
+const getQueryOptionsAllTransaction = (params: TransactionListParams) => {
+  return queryOptions({
+    queryKey: [...transactionQueryKey, "all", params],
+    queryFn: () => getAllTransactions(params),
+  });
+};
+
+type UseGetAllTransactionParams = {
+  queryConfig?: QueryConfig<typeof getQueryOptionsAllTransaction>;
+  optionParams: TransactionListParams;
+};
+
+export const useGetAllTransaction = (params: UseGetAllTransactionParams) => {
+  return useQuery({
+    ...getQueryOptionsAllTransaction(params.optionParams),
+    ...params.queryConfig,
+  });
+};
+
+// create transaction
+
+type CreateTransactionParams = {
+  mutationConfig?: MutationConfig<typeof createTransaction>;
+};
+
+export const useCreateTransaction = (params: CreateTransactionParams = {}) => {
+  return useMutation({
+    mutationFn: createTransaction,
+    ...params.mutationConfig,
+  });
+};
+
+// update transaction
+
+type UpdateTransactionParams = {
+  mutationConfig?: MutationConfig<typeof updateTransaction>;
+};
+
+export const useUpdateTransaction = (params: UpdateTransactionParams = {}) => {
+  return useMutation({
+    mutationFn: updateTransaction,
+    ...params.mutationConfig,
+  });
+};
+
+// delete transaction
+
+type DeleteTransactionParams = {
+  mutationConfig?: MutationConfig<typeof deleteTransaction>;
+};
+
+export const useDeleteTransaction = (params: DeleteTransactionParams = {}) => {
+  return useMutation({
+    mutationFn: deleteTransaction,
+    ...params.mutationConfig,
+  });
+};
+
+// restore transaction
+
+type RestoreTransactionParams = {
+  mutationConfig?: MutationConfig<typeof restoreTransaction>;
+};
+
+export const useRestoreTransaction = (
+  params: RestoreTransactionParams = {},
+) => {
+  return useMutation({
+    mutationFn: restoreTransaction,
+    ...params.mutationConfig,
+  });
+};
+
+// delete receipt
+
+type DeleteReceiptParams = {
+  mutationConfig?: MutationConfig<typeof deleteReceipt>;
+};
+
+export const useDeleteReceipt = (params: DeleteReceiptParams = {}) => {
+  return useMutation({
+    mutationFn: deleteReceipt,
+    ...params.mutationConfig,
+  });
+};
