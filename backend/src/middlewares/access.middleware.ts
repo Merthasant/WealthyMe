@@ -1,5 +1,4 @@
-import { catchAllErrors } from "@/lib/utils/error.utils";
-import { createLogger } from "@/lib/utils/log.utils";
+import { catchAllErrors, UnauthorizedError } from "@/lib/utils/error.utils";
 import responseUtils from "@/lib/utils/response.utils";
 import authService from "@/modules/auth/auth.service";
 import { NextFunction, Request, Response } from "express";
@@ -13,8 +12,6 @@ declare global {
     }
   }
 }
-
-const log = createLogger({ service: "access-middleware" });
 
 const accessMiddleware = {
   // verify user
@@ -34,47 +31,21 @@ const accessMiddleware = {
     // get device
     const device = req.headers["user-agent"] ?? "unknown";
 
+    // verify refresh token
+    let storedToken;
     try {
-      // verify refresh token
-      try {
-        authService.verifyRefreshToken(refreshToken);
-      } catch (err) {
-        if (!(err instanceof jwt.JsonWebTokenError)) throw err;
-        res.clearCookie("refreshToken");
-        return responseUtils.error(res, 401, "refresh token is expired!");
-      }
-
-      // get refresh token in store
-      const storedToken = await authService.getRefreshToken(
+      storedToken = await authService.validateRefreshToken(
         refreshToken,
         device,
       );
-      if (!storedToken) {
-        res.clearCookie("refreshToken");
-        return responseUtils.error(res, 401, "refresh token not found!");
-      }
+    } catch (err) {
+      // refresh token nya sudah tidak bisa dipakai, jadi cookie nya dihapus
+      if (err instanceof UnauthorizedError) res.clearCookie("refreshToken");
+      return catchAllErrors(res, err);
+    }
 
-      if (storedToken.isRevoked) {
-        res.clearCookie("refreshToken");
-        return responseUtils.error(res, 401, "unauthorized!");
-      }
-
-      // expiredAt disimpan dalam milidetik
-      if (storedToken.expiredAt < Date.now()) {
-        await authService.revokedRefreshToken(refreshToken);
-        res.clearCookie("refreshToken");
-        log.warn(
-          { userId: storedToken.userId },
-          "Refresh token has expired and is revoked",
-        );
-        return responseUtils.error(
-          res,
-          401,
-          "unauthorized!, refresh token is expired!",
-        );
-      }
-
-      // verify access token
+    // verify access token
+    try {
       const accessDecoded = authService.verifyAccessToken(
         accessToken,
       ) as jwt.JwtPayload;

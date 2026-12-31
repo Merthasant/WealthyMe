@@ -1,12 +1,11 @@
 import "dotenv/config";
-import { catchAllErrors } from "@/lib/utils/error.utils";
+import { catchAllErrors, UnauthorizedError } from "@/lib/utils/error.utils";
 import jwtUtils from "@/lib/utils/jwt.utils";
 import responseUtils from "@/lib/utils/response.utils";
 import { Request, Response } from "express";
 import authService from "./auth.service";
 import userService from "../user/user.service";
 import { LoginDTO, RegisterDTO } from "@/lib/types/auth.type";
-import jwt from "jsonwebtoken";
 import { createLogger } from "@/lib/utils/log.utils";
 
 declare global {
@@ -130,65 +129,11 @@ const authController = {
       return responseUtils.error(res, 400, "refresh token is required!");
     const device = req.headers["user-agent"] ?? "unknown";
     try {
-      // get refresh token in store
-      const storedToken = await authService.getRefreshToken(
+      const storedToken = await authService.validateRefreshToken(
         refreshToken,
         device,
       );
-      if (!storedToken) {
-        res.clearCookie("refreshToken");
-        return responseUtils.error(
-          res,
-          401,
-          "refresh token not found! or different device",
-        );
-      }
-
-      // token yang sudah logout tidak boleh dipakai lagi
-      if (storedToken.isRevoked) {
-        res.clearCookie("refreshToken");
-        log.warn({ userId: storedToken.userId }, "Refresh token is revoked");
-        return responseUtils.error(res, 401, "unauthorized!");
-      }
-
-      // expiredAt disimpan dalam milidetik
-      if (storedToken.expiredAt < Date.now()) {
-        await authService.revokedRefreshToken(refreshToken);
-        res.clearCookie("refreshToken");
-        log.warn(
-          { userId: storedToken.userId },
-          "Refresh token has expired and is revoked",
-        );
-        return responseUtils.error(
-          res,
-          401,
-          "unauthorized!, refresh token is expired!",
-        );
-      }
-
-      // verify refresh token
-      try {
-        authService.verifyRefreshToken(refreshToken);
-      } catch (err) {
-        if (!(err instanceof jwt.JsonWebTokenError)) throw err;
-        await authService.revokedRefreshToken(refreshToken);
-        res.clearCookie("refreshToken");
-        log.warn(
-          { userId: storedToken.userId },
-          "Refresh token is invalid and is revoked",
-        );
-        return responseUtils.error(res, 401, "refresh token expired!");
-      }
-
       const findUser = await userService.findByIdExcPass(storedToken.userId);
-      if (!findUser) {
-        res.clearCookie("refreshToken");
-        log.warn(
-          { userId: storedToken.userId },
-          "User not found for refresh token",
-        );
-        return responseUtils.error(res, 404, "user not found!");
-      }
 
       const newAccessToken = authService.createAccessToken(
         findUser.id,
@@ -205,6 +150,8 @@ const authController = {
         { accessToken: newAccessToken },
       );
     } catch (err) {
+      // refresh token nya sudah tidak bisa dipakai, jadi cookie nya dihapus
+      if (err instanceof UnauthorizedError) res.clearCookie("refreshToken");
       return catchAllErrors(res, err);
     }
   },

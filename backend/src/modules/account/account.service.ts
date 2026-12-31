@@ -2,10 +2,7 @@ import { currencyType, Prisma } from "@/generated/prisma/browser";
 import { prisma } from "@/lib/prisma";
 import { CreateAccountDTO, UpdateAccountDTO } from "@/lib/types/account.type";
 import { AccountOptionParams } from "@/lib/types/params.type";
-import {
-  calculateAccountBalance,
-  TransactionSumRows,
-} from "@/lib/utils/calculate.utils";
+import { calculateAccountBalance } from "@/lib/utils/calculate.utils";
 import { convertCurrency } from "@/lib/utils/currency.utils";
 import { NotFoundError } from "@/lib/utils/error.utils";
 import { createLogger } from "@/lib/utils/log.utils";
@@ -24,30 +21,22 @@ const accountSelect: Prisma.AccountSelect = {
 
 const log = createLogger({ service: "account-service" });
 
-// disamakan ke IDR dulu, karena currency tiap account bisa berbeda
-const sortByBalance = <
-  T extends { id: string; balance: bigint; currencyCode: currencyType },
->(
-  accounts: T[],
-  sortOrder: "asc" | "desc",
-): T[] => {
-  const direction = sortOrder === "asc" ? 1 : -1;
+type AccountBalance = {
+  id: string;
+  balance: bigint;
+  currencyCode: currencyType;
+};
 
-  return accounts
-    .map((account) => ({
-      account,
-      balanceInIdr: convertCurrency(
-        account.balance,
-        account.currencyCode,
-        "IDR",
-      ),
-    }))
-    .sort((a, b) => {
-      if (a.balanceInIdr !== b.balanceInIdr)
-        return a.balanceInIdr < b.balanceInIdr ? -direction : direction;
-      return a.account.id < b.account.id ? -direction : direction;
-    })
-    .map(({ account }) => account);
+// untuk .sort(), urut dari balance terkecil
+// disamakan ke IDR dulu, karena currency tiap account bisa berbeda
+const compareBalance = (a: AccountBalance, b: AccountBalance) => {
+  const balanceA = convertCurrency(a.balance, a.currencyCode, "IDR");
+  const balanceB = convertCurrency(b.balance, b.currencyCode, "IDR");
+
+  if (balanceA > balanceB) return 1;
+  if (balanceA < balanceB) return -1;
+  // balance sama, diurutkan lewat id supaya urutannya tetap
+  return a.id > b.id ? 1 : -1;
 };
 
 const accountService = {
@@ -115,6 +104,13 @@ const accountService = {
 
       // balance bukan column di db, jadi sort dan pagination nya dilakukan setelah dihitung
       const isSortByBalance = sortBy === "balance";
+      const pagination = isSortByBalance
+        ? {}
+        : {
+            skip,
+            take: limit,
+            orderBy: [{ [sortBy]: sortOrder }, { id: sortOrder }],
+          };
 
       const userData = await tx.user.findUnique({
         where: { id: userId },
@@ -122,11 +118,7 @@ const accountService = {
           id: true,
           accounts: {
             where,
-            ...(!isSortByBalance && {
-              skip,
-              take: limit,
-              orderBy: [{ [sortBy]: sortOrder }, { id: sortOrder }],
-            }),
+            ...pagination,
             select: accountSelect,
           },
         },
@@ -148,26 +140,19 @@ const accountService = {
         _sum: { amount: true },
       });
 
-      // kelompokkan hasil sum per account
-      const sumsByAccount = new Map<string, TransactionSumRows[]>();
+      let data = accountData.map((account) => {
+        const accountSums = sums.filter((row) => row.accountId === account.id);
+        return {
+          ...account,
+          balance: calculateAccountBalance(account, accountSums),
+        };
+      });
 
-      for (const row of sums) {
-        const rows = sumsByAccount.get(row.accountId) ?? [];
-        rows.push(row);
-        sumsByAccount.set(row.accountId, rows);
+      if (isSortByBalance) {
+        data.sort(compareBalance);
+        if (sortOrder === "desc") data.reverse();
+        data = data.slice(skip, skip + limit);
       }
-
-      const container = accountData.map((account) => ({
-        ...account,
-        balance: calculateAccountBalance(
-          account,
-          sumsByAccount.get(account.id) ?? [],
-        ),
-      }));
-
-      const data = isSortByBalance
-        ? sortByBalance(container, sortOrder).slice(skip, skip + limit)
-        : container;
 
       log.info({ userId, options }, "account found with options");
       return {

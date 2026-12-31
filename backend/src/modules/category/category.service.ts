@@ -1,5 +1,5 @@
 import { Prisma } from "@/generated/prisma/browser";
-import { prisma } from "@/lib/prisma";
+import { prisma, PrismaTx } from "@/lib/prisma";
 import {
   CreateCategoryDTO,
   UpdateCategoryDTO,
@@ -23,7 +23,7 @@ const log = createLogger({ service: "category-service" });
 
 // nama category harus unik per user
 const validateUniqueName = async (
-  tx: Pick<typeof prisma, "category">,
+  tx: PrismaTx,
   name: string,
   userId: string,
   excludeId?: string,

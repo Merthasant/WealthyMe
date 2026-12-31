@@ -1,5 +1,5 @@
 import { currencyType, Prisma } from "@/generated/prisma/browser";
-import { prisma } from "@/lib/prisma";
+import { prisma, PrismaTx } from "@/lib/prisma";
 import {
   TransactionChartOptionParams,
   TransactionOptionParams,
@@ -36,7 +36,7 @@ const toIdr = (amount: bigint, currencyCode: currencyType) =>
 
 // category harus milik user itu sendiri
 const validateCategory = async (
-  tx: Pick<typeof prisma, "category">,
+  tx: PrismaTx,
   categoryId: string,
   userId: string,
 ) => {
@@ -49,7 +49,7 @@ const validateCategory = async (
 
 // ambil transaction, sekalian memastikan account dan transaction nya milik user
 const findOwnedTransaction = async (
-  tx: Pick<typeof prisma, "user">,
+  tx: PrismaTx,
   id: string,
   accountId: string,
   userId: string,
@@ -95,7 +95,7 @@ const findOwnedTransaction = async (
 
 // validasi user dan account, lalu ambil timezone untuk default tanggal
 const findUserTimezone = async (
-  tx: Pick<typeof prisma, "user">,
+  tx: PrismaTx,
   accountId: string,
   userId: string,
 ) => {

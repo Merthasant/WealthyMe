@@ -1,7 +1,8 @@
-import { prisma } from "@/lib/prisma";
+import { prisma, PrismaTx } from "@/lib/prisma";
 import {
   ConflictError,
   NotFoundError,
+  UnauthorizedError,
   ValidationError,
 } from "@/lib/utils/error.utils";
 import jwtUtils from "@/lib/utils/jwt.utils";
@@ -12,9 +13,6 @@ import { AuthOutput, RegisterDTO } from "@/lib/types/auth.type";
 import { createLogger } from "@/lib/utils/log.utils";
 
 const log = createLogger({ service: "auth-service" });
-
-// bisa prisma biasa atau tx, supaya bisa ikut di dalam transaction yang sedang jalan
-type RefreshTokenClient = Pick<typeof prisma, "refreshToken">;
 
 const authService = {
   // create access token
@@ -33,7 +31,7 @@ const authService = {
     email: string,
     role: string,
     device: string,
-    client: RefreshTokenClient = prisma,
+    tx: PrismaTx = prisma,
   ) {
     validationUtils.requiredValue(id, "id");
     validationUtils.requiredValue(email, "email");
@@ -50,7 +48,7 @@ const authService = {
 
     const hashedRefreshToken = await argon2.hash(refreshToken);
 
-    const storeRefreshToken = await client.refreshToken.create({
+    const storeRefreshToken = await tx.refreshToken.create({
       data: {
         tokenHash: hashedRefreshToken,
         device,
@@ -84,7 +82,12 @@ const authService = {
     validationUtils.requiredValue(token, "token");
     const { id, secret } = this.parseRefreshToken(token);
     log.info({ refreshTokenId: id }, "Verifying refresh token");
-    return jwt.verify(secret, jwtUtils.getRefreshSecret());
+    const refreshSecret = jwtUtils.getRefreshSecret();
+    try {
+      return jwt.verify(secret, refreshSecret);
+    } catch (err) {
+      throw new UnauthorizedError("refresh token is invalid or expired!");
+    }
   },
 
   async getRefreshToken(token: string, device: string) {
@@ -96,7 +99,7 @@ const authService = {
       where: { id, device },
     });
 
-    // null artinya token tidak valid, pemanggil yang menentukan responsenya
+    // null artinya token tidak ditemukan atau tidak cocok
     if (!tokenData) return null;
 
     const isMatch = await argon2.verify(tokenData.tokenHash, secret);
@@ -105,35 +108,42 @@ const authService = {
     return tokenData;
   },
 
-  async revokedRefreshToken(token: string) {
-    validationUtils.requiredValue(token, "token");
+  // cek semua syarat refresh token, dipakai di access middleware dan refresh token controller
+  async validateRefreshToken(token: string, device: string) {
+    this.verifyRefreshToken(token);
 
-    const { id, secret } = this.parseRefreshToken(token);
+    const storedToken = await this.getRefreshToken(token, device);
+    if (!storedToken)
+      throw new UnauthorizedError("refresh token not found! or different device");
+
+    // token yang sudah logout tidak boleh dipakai lagi
+    if (storedToken.isRevoked)
+      throw new UnauthorizedError("refresh token is revoked!");
+
+    // expiredAt disimpan dalam milidetik
+    if (storedToken.expiredAt < Date.now()) {
+      await this.revokedRefreshToken(storedToken.id);
+      throw new UnauthorizedError("refresh token is expired!");
+    }
+
+    return storedToken;
+  },
+
+  // id nya id refresh token di database, bukan token nya
+  async revokedRefreshToken(id: string) {
+    validationUtils.requiredValue(id, "id");
     log.info({ refreshTokenId: id }, "Revoking refresh token");
 
-    await prisma.$transaction(async (tx) => {
-      const existingRefreshToken = await tx.refreshToken.findUnique({
-        where: { id },
-        select: { id: true, tokenHash: true },
-      });
-      if (!existingRefreshToken)
-        throw new NotFoundError("refresh token not found!");
-      const isMatch = await argon2.verify(
-        existingRefreshToken.tokenHash,
-        secret,
-      );
-      if (!isMatch) throw new ValidationError("refresh token not match!");
-      await tx.refreshToken.update({
-        where: { id: existingRefreshToken.id },
-        data: { isRevoked: true },
-      });
+    await prisma.refreshToken.update({
+      where: { id },
+      data: { isRevoked: true },
     });
   },
 
   // login
-  async login(email: string, passwrod: string, device: string) {
+  async login(email: string, password: string, device: string) {
     validationUtils.requiredValue(email, "email");
-    validationUtils.requiredValue(passwrod, "password");
+    validationUtils.requiredValue(password, "password");
     validationUtils.requiredValue(device, "device");
     log.info({ email }, "Attempting to login user");
     return await prisma.$transaction(async (tx) => {
@@ -143,7 +153,7 @@ const authService = {
       // pesannya disamakan supaya orang lain tidak bisa menebak email yang terdaftar
       if (!existingUser)
         throw new ValidationError("email or password is wrong!");
-      const matchPass = await argon2.verify(existingUser.password, passwrod);
+      const matchPass = await argon2.verify(existingUser.password, password);
       log.info({ matchPass }, "Password verification result");
       if (!matchPass)
         throw new ValidationError("email or password is wrong!");
@@ -219,32 +229,13 @@ const authService = {
     validationUtils.requiredValue(userId, "user id");
     validationUtils.requiredValue(device, "device");
 
-    const { id, secret } = this.parseRefreshToken(refreshToken);
-    log.info(
-      { refreshTokenId: id, userId, device },
-      "Attempting to logout user and revoke refresh token",
-    );
+    log.info({ userId, device }, "Attempting to logout user");
 
-    await prisma.$transaction(async (tx) => {
-      // dicari lewat id, karena hash argon2 selalu berbeda walaupun token nya sama
-      const existingRefreshToken = await tx.refreshToken.findUnique({
-        where: { id, userId, device },
-        select: { id: true, tokenHash: true },
-      });
-      if (!existingRefreshToken)
-        throw new NotFoundError("refresh token is not found!");
+    const storedToken = await this.getRefreshToken(refreshToken, device);
+    if (!storedToken || storedToken.userId !== userId)
+      throw new NotFoundError("refresh token is not found!");
 
-      const isMatch = await argon2.verify(
-        existingRefreshToken.tokenHash,
-        secret,
-      );
-      if (!isMatch) throw new ValidationError("refresh token not match!");
-
-      await tx.refreshToken.update({
-        where: { id: existingRefreshToken.id },
-        data: { isRevoked: true },
-      });
-    });
+    await this.revokedRefreshToken(storedToken.id);
   },
 };
 

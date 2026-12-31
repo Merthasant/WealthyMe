@@ -13,11 +13,11 @@ export const calculateBalancePerCurrency = (rows: TransactionSumRows[]) => {
   const balances: BalanceByCurrency = { EUR: 0n, IDR: 0n, SGD: 0n, USD: 0n };
 
   for (const row of rows) {
-    const amount = BigInt(row._sum.amount ?? 0);
-    const sign = row.type === "income" || row.type === "transfer_in" ? 1n : -1n;
+    const amount = row._sum.amount ?? 0n;
+    const isMoneyIn = row.type === "income" || row.type === "transfer_in";
 
-    balances[row.currencyCode] =
-      (balances[row.currencyCode] ?? 0n) + sign * amount;
+    if (isMoneyIn) balances[row.currencyCode] += amount;
+    else balances[row.currencyCode] -= amount;
   }
 
   return balances;
@@ -41,9 +41,9 @@ export const calculateTotalBalance = (
 export const calculateAccountBalance = (
   account: { initialBalance: bigint; currencyCode: currencyType },
   rows: TransactionSumRows[],
-) =>
-  account.initialBalance +
-  calculateTotalBalance(
-    calculateBalancePerCurrency(rows),
-    account.currencyCode,
-  );
+) => {
+  const balances = calculateBalancePerCurrency(rows);
+  const transactionTotal = calculateTotalBalance(balances, account.currencyCode);
+
+  return account.initialBalance + transactionTotal;
+};

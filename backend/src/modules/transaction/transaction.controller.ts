@@ -126,29 +126,25 @@ const transactionController = {
         "user id is required, unauthorized!",
       );
     const file = req.file;
+    let uploadedPublicId: string | undefined;
     try {
       const { receiptUrl, receiptPublicId } =
         await transactionService.uploadReceipt(file);
-      const dto = await transactionService
-        .create(
-          {
-            amount,
-            categoryId,
-            transactionAt,
-            currencyCode,
-            type,
-            note,
-            receiptUrl,
-            receiptPublicId,
-          },
-          accountId,
-          userId,
-        )
-        .catch(async (err) => {
-          // file yang baru di upload tidak jadi dipakai
-          await cloudinaryUtils.tryDeleteFromCloudinary(receiptPublicId);
-          throw err;
-        });
+      uploadedPublicId = receiptPublicId;
+      const dto = await transactionService.create(
+        {
+          amount,
+          categoryId,
+          transactionAt,
+          currencyCode,
+          type,
+          note,
+          receiptUrl,
+          receiptPublicId,
+        },
+        accountId,
+        userId,
+      );
       return responseUtils.success(
         res,
         201,
@@ -156,6 +152,8 @@ const transactionController = {
         dto,
       );
     } catch (err) {
+      // file yang baru di upload tidak jadi dipakai
+      await cloudinaryUtils.tryDeleteFromCloudinary(uploadedPublicId);
       return catchAllErrors(res, err);
     }
   },
@@ -202,31 +200,27 @@ const transactionController = {
         400,
         "user id is required, unauthorized!",
       );
+    let uploadedPublicId: string | undefined;
     try {
       const { receiptUrl, receiptPublicId } =
         await transactionService.uploadReceipt(file);
+      uploadedPublicId = receiptPublicId;
 
-      const dto = await transactionService
-        .updateById(
-          {
-            amount,
-            categoryId,
-            note,
-            receiptUrl,
-            receiptPublicId,
-            currencyCode,
-            transactionAt,
-            type,
-          },
-          id,
-          accountId,
-          userId,
-        )
-        .catch(async (err) => {
-          // file yang baru di upload tidak jadi dipakai
-          await cloudinaryUtils.tryDeleteFromCloudinary(receiptPublicId);
-          throw err;
-        });
+      const dto = await transactionService.updateById(
+        {
+          amount,
+          categoryId,
+          note,
+          receiptUrl,
+          receiptPublicId,
+          currencyCode,
+          transactionAt,
+          type,
+        },
+        id,
+        accountId,
+        userId,
+      );
       return responseUtils.success(
         res,
         200,
@@ -234,6 +228,8 @@ const transactionController = {
         dto,
       );
     } catch (err) {
+      // file yang baru di upload tidak jadi dipakai
+      await cloudinaryUtils.tryDeleteFromCloudinary(uploadedPublicId);
       return catchAllErrors(res, err);
     }
   },

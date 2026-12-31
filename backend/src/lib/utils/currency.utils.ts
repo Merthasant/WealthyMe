@@ -17,12 +17,13 @@ const minorUnits: Record<currencyType, bigint> = {
   EUR: 100n,
 };
 
-// pembagian bigint selalu memotong desimal, jadi dibulatkan manual ke yang terdekat
-const divideRounded = (numerator: bigint, denominator: bigint): bigint => {
-  const half = denominator / 2n;
-  return numerator >= 0n
-    ? (numerator + half) / denominator
-    : (numerator - half) / denominator;
+// pembagian bigint selalu memotong desimal (7n / 2n = 3n)
+// jadi ditambah setengah pembagi dulu, supaya hasilnya dibulatkan ke yang terdekat
+const divideRounded = (value: bigint, divider: bigint): bigint => {
+  const half = divider / 2n;
+
+  if (value < 0n) return (value - half) / divider;
+  return (value + half) / divider;
 };
 
 // amount dan hasilnya selalu dalam satuan terkecil mata uangnya
@@ -33,8 +34,10 @@ export function convertCurrency(
 ): bigint {
   if (from === to) return amount;
 
-  return divideRounded(
-    amount * exchangeRates[from] * minorUnits[to],
-    exchangeRates[to] * minorUnits[from],
-  );
+  // contoh $2 ke IDR: 200 sen * 17300 / 100 = 34600
+  // perkalian dikerjakan dulu, supaya desimalnya tidak hilang di tengah jalan
+  const value = amount * exchangeRates[from] * minorUnits[to];
+  const divider = exchangeRates[to] * minorUnits[from];
+
+  return divideRounded(value, divider);
 }
