@@ -73,7 +73,7 @@ export default function BreakdownCard({
         </div>
       </CardHeader>
       {/* satu layar: ukuran donat mengikuti tinggi kartunya */}
-      <CardContent className="@container min-h-0 flex-1 one-screen:[container-type:size]">
+      <CardContent className="@container min-h-0 flex-1 one-screen:@container-[size]">
         {data.length === 0 ? (
           <p className="py-16 text-center text-sm text-muted-foreground one-screen:py-6">
             No {type} in these dates.
