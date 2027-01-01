@@ -20,6 +20,7 @@ interface TransactionScopeProps extends Partial<ChildrenProps> {
   // kosong artinya semua account, hanya bisa kalau allowAll
   accountId?: string;
   allowAll?: boolean;
+  // di dashboard balance nya sudah ada di kartu
   balance?: string;
   from: string;
   to: string;
@@ -82,12 +83,12 @@ export default function TransactionScope({
 
       {children}
 
-      <div className="sm:ms-auto sm:text-right">
-        <p className="text-muted-foreground text-sm">
-          {accountId ? "Balance" : "Total balance"}
-        </p>
-        <p className="text-xl font-bold tabular-nums">{balance ?? "..."}</p>
-      </div>
+      {balance && (
+        <div className="sm:ms-auto sm:text-right">
+          <p className="text-muted-foreground text-sm">Balance</p>
+          <p className="text-xl font-bold tabular-nums">{balance}</p>
+        </div>
+      )}
     </section>
   );
 }

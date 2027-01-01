@@ -31,12 +31,19 @@ export type Transactions = {
   updatedAt: number;
 };
 
-// data untuk grafik, urut dari yang paling lama
+// data untuk grafik dan transaksi terakhir di dashboard, urut dari yang paling lama
 export type ChartTransaction = Pick<
   Transactions,
-  "amount" | "amountInIdr" | "type" | "currencyCode" | "transactionAt"
+  | "id"
+  | "note"
+  | "amount"
+  | "amountInIdr"
+  | "type"
+  | "currencyCode"
+  | "transactionAt"
 > & {
-  category: Pick<Categories, "id" | "name" | "colorName"> | null;
+  category: Pick<Categories, "id" | "name" | "iconName" | "colorName"> | null;
+  account: { id: string; name: string };
 };
 
 // yang dikirim ke backend

@@ -245,12 +245,17 @@ const transactionService = {
           ...(type !== "all" && { type }),
         },
         select: {
+          id: true,
+          note: true,
           amount: true,
           amountInIdr: true,
           type: true,
           currencyCode: true,
           transactionAt: true,
-          category: { select: { id: true, name: true, colorName: true } },
+          category: {
+            select: { id: true, name: true, iconName: true, colorName: true },
+          },
+          account: { select: { id: true, name: true } },
         },
         orderBy: [{ transactionAt: "asc" }, { id: "asc" }],
       });

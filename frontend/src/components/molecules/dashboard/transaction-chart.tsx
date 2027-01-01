@@ -35,7 +35,7 @@ export default function TransactionChart({
   );
 
   return (
-    <ChartContainer config={chartConfig} className="mb-3 aspect-auto h-72 w-full">
+    <ChartContainer config={chartConfig} className="mb-3 aspect-auto h-72 w-full xl:h-96">
       <BarChart data={data} barGap={2}>
         <CartesianGrid vertical={false} />
         <XAxis

@@ -27,7 +27,7 @@ export default function BudgetOverview() {
   );
 
   return (
-    <section className="flex flex-col gap-4 pt-6">
+    <section className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-sm font-medium">Budgets this month</h2>
         <Button variant={"outline"} asChild>

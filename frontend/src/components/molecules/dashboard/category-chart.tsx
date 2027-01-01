@@ -27,7 +27,8 @@ export default function CategoryChart({
   const total = data.reduce((sum, item) => sum + item.amount, 0);
 
   return (
-    <div className="flex flex-col items-center gap-6 sm:flex-row sm:gap-10">
+    // daftarnya di samping donat kalau kartunya cukup lebar, kalau tidak di bawahnya
+    <div className="flex flex-col items-center gap-6 @md:flex-row @md:gap-10">
       <div className="relative shrink-0">
         {/* total di tengah donat, ditaruh sebelum grafik supaya tooltip di atasnya */}
         <div className="absolute inset-0 flex flex-col items-center justify-center">

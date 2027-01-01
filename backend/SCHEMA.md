@@ -394,7 +394,7 @@ Semua endpoint memerlukan query `accountId`, kecuali `/chart`. Kolom **Query** m
 ```
 Tanpa `accountId`, yang diambil adalah transaksi dari semua akun.
 
-Setiap transaksi berisi `amount`, `amountInIdr`, `type`, `currencyCode`, `transactionAt`, dan `category` (`id`, `name`, `colorName`, atau `null`).
+Setiap transaksi berisi `id`, `note`, `amount`, `amountInIdr`, `type`, `currencyCode`, `transactionAt`, `category` (`id`, `name`, `iconName`, `colorName`, atau `null`), dan `account` (`id`, `name`).
 
 Datanya tidak dikelompokkan. Pengelompokan per hari, bulan, tahun, atau category dilakukan di frontend.
 

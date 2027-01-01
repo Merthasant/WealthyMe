@@ -1,5 +1,6 @@
 import NoAccount from "@/components/molecules/account/no-account";
 import BudgetOverview from "@/components/organisms/dashboard/budget-overview";
+import RecentTransactions from "@/components/organisms/dashboard/recent-transactions";
 import TransactionOverview from "@/components/organisms/dashboard/transaction-overview";
 import TransactionScope from "@/components/organisms/transaction/transaction-scope";
 import { Button } from "@/components/ui/button";
@@ -8,7 +9,6 @@ import { useTransactionScope } from "@/hooks/use-transaction-scope";
 import { useGetAccountSummary } from "@/lib/queries/account.query";
 import { useGetTransactionChart } from "@/lib/queries/transaction.query";
 import { cn } from "@/lib/utils";
-import { formatCurrency } from "@/lib/utils/currency-format.utils";
 import { toEndOfDay, toStartOfDay } from "@/lib/utils/date-input.utils";
 import { keepPreviousData } from "@tanstack/react-query";
 
@@ -65,36 +65,43 @@ export default function DashboardPage() {
           accounts={accounts}
           accountId={selectedAccount?.id}
           allowAll
-          balance={
-            balance !== undefined && baseCurrency
-              ? formatCurrency(balance, baseCurrency)
-              : undefined
-          }
           from={from}
           to={to}
         />
       )}
 
-      {baseCurrency && chartQuery.data ? (
-        <div
-          className={cn(
-            "transition-opacity",
-            chartQuery.isPlaceholderData && "opacity-50",
-          )}
-        >
-          <TransactionOverview
-            transactions={chartQuery.data.data ?? []}
-            accountId={selectedAccount?.id}
-            baseCurrency={baseCurrency}
-            from={from}
-            to={to}
-          />
-        </div>
-      ) : (
-        <Skeleton className="h-96" />
-      )}
+      <div className="flex flex-col gap-6">
+        {balance !== undefined && baseCurrency && chartQuery.data ? (
+          <>
+            <div
+              className={cn(
+                "transition-opacity",
+                chartQuery.isPlaceholderData && "opacity-50",
+              )}
+            >
+              <TransactionOverview
+                transactions={chartQuery.data.data ?? []}
+                accountId={selectedAccount?.id}
+                balance={balance}
+                baseCurrency={baseCurrency}
+                from={from}
+                to={to}
+              />
+            </div>
 
-      <BudgetOverview />
+            <BudgetOverview />
+
+            <RecentTransactions
+              transactions={chartQuery.data.data ?? []}
+              accountId={selectedAccount?.id}
+              from={from}
+              to={to}
+            />
+          </>
+        ) : (
+          <Skeleton className="h-96" />
+        )}
+      </div>
     </section>
   );
 }

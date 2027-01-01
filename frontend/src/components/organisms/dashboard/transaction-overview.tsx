@@ -2,14 +2,7 @@ import CategoryChart from "@/components/molecules/dashboard/category-chart";
 import ChartTable from "@/components/molecules/dashboard/chart-table";
 import StatCard from "@/components/molecules/dashboard/stat-card";
 import TransactionChart from "@/components/molecules/dashboard/transaction-chart";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { CurrencyCode } from "@/lib/types/account.type";
 import type { ChartTransaction } from "@/lib/types/transaction.type";
 import {
@@ -18,12 +11,13 @@ import {
   getChartData,
 } from "@/lib/utils/chart-data.utils";
 import { formatCurrency } from "@/lib/utils/currency-format.utils";
-import { Link } from "react-router-dom";
 
 interface TransactionOverviewProps {
   transactions: ChartTransaction[];
   // kosong artinya semua account
   accountId?: string;
+  // saldo sebenarnya, tidak mengikuti tanggal yang dipilih
+  balance: number;
   // currency account, atau currency total balance kalau semua account
   baseCurrency: CurrencyCode;
   from: string;
@@ -34,6 +28,7 @@ interface TransactionOverviewProps {
 export default function TransactionOverview({
   transactions,
   accountId,
+  balance,
   baseCurrency,
   from,
   to,
@@ -47,67 +42,66 @@ export default function TransactionOverview({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <StatCard
+          label={accountId ? "Balance" : "Total balance"}
+          value={formatCurrency(balance, baseCurrency)}
+        />
         <StatCard label="Income" value={formatCurrency(income, currencyCode)} />
         <StatCard
           label="Expense"
           value={formatCurrency(expense, currencyCode)}
         />
         <StatCard
-          label="Balance"
+          label="Net"
           value={formatCurrency(income - expense, currencyCode)}
         />
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Income and expense</CardTitle>
-          {/* halaman transactions hanya bisa menampilkan satu account */}
-          {accountId && (
-            <CardAction>
-              <Button variant={"outline"} asChild>
-                <Link
-                  to={`/dashboard/transactions?accountId=${accountId}&from=${from}&to=${to}`}
-                >
-                  See transactions
-                </Link>
-              </Button>
-            </CardAction>
-          )}
-        </CardHeader>
-        <CardContent>
-          {data.length === 0 ? (
-            <p className="py-16 text-center text-sm text-muted-foreground">
-              No transactions in these dates.
-            </p>
-          ) : (
-            <>
-              <TransactionChart data={data} currencyCode={currencyCode} />
-              <ChartTable data={data} currencyCode={currencyCode} />
-            </>
-          )}
-          {currencyCode !== baseCurrency && (
-            <p className="mt-3 text-xs text-muted-foreground">
-              Amounts are shown in {currencyCode}, because not all transactions
-              use {baseCurrency}.
-            </p>
-          )}
-        </CardContent>
-      </Card>
-
-      {categoryExpenses.length > 0 && (
-        <Card>
+      {/* di layar lebar: grafik 2 kolom, donat 1 kolom */}
+      <div className="grid gap-4 xl:grid-cols-3">
+        <Card
+          className={
+            categoryExpenses.length > 0 ? "xl:col-span-2" : "xl:col-span-3"
+          }
+        >
           <CardHeader>
-            <CardTitle>Expense by category</CardTitle>
+            <CardTitle>Income and expense</CardTitle>
           </CardHeader>
           <CardContent>
-            <CategoryChart
-              data={categoryExpenses}
-              currencyCode={currencyCode}
-            />
+            {data.length === 0 ? (
+              <p className="py-16 text-center text-sm text-muted-foreground">
+                No transactions in these dates.
+              </p>
+            ) : (
+              <>
+                <TransactionChart data={data} currencyCode={currencyCode} />
+                <ChartTable data={data} currencyCode={currencyCode} />
+              </>
+            )}
+            {currencyCode !== baseCurrency && (
+              <p className="mt-3 text-xs text-muted-foreground">
+                Amounts are shown in {currencyCode}, because not all transactions
+                use {baseCurrency}.
+              </p>
+            )}
           </CardContent>
         </Card>
-      )}
+
+        {categoryExpenses.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Expense by category</CardTitle>
+            </CardHeader>
+            <CardContent className="@container">
+              <CategoryChart
+                data={categoryExpenses}
+                currencyCode={currencyCode}
+              />
+            </CardContent>
+          </Card>
+        )}
+      </div>
     </div>
   );
 }
