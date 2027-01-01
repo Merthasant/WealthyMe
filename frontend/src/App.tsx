@@ -7,6 +7,7 @@ import TransactionListPage from "./pages/dashboard/transactionList.page";
 import TransactionDetailPage from "./pages/dashboard/transactionDetail.page";
 import AccountPage from "./pages/dashboard/account.page";
 import CategoriesPage from "./pages/dashboard/categories.page";
+import BudgetsPage from "./pages/dashboard/budgets.page";
 import ProfilePage from "./pages/dashboard/profile.page";
 import ProtectedRoute from "./routes/protected.route";
 import DashboardPage from "./pages/dashboard/dashboard.page";
@@ -68,6 +69,7 @@ export default function App() {
                   />
                   <Route path="accounts" element={<AccountPage />} />
                   <Route path="categories" element={<CategoriesPage />} />
+                  <Route path="budgets" element={<BudgetsPage />} />
                   <Route path="profile" element={<ProfilePage />} />
 
                   {/* Admin Routes */}

@@ -38,7 +38,7 @@ export default function DeleteCategoryBtn({ data }: DeleteCategoryBtnProps) {
       titleContent={`Delete ${data.name}?`}
       openProp={isOpen}
       onOpenChangeProp={handleOpenChange}
-      descriptionContent="Its transactions will be kept, but without a category. This can't be undone."
+      descriptionContent="Its budget will be deleted too. Its transactions will be kept, but without a category. This can't be undone."
       triggerComponent={
         <Button
           type="button"

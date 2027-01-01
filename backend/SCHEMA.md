@@ -21,7 +21,7 @@ user
  └── 1 : n ── tag
 ```
 
-> 🚧 `budget`, `tag`, `transaction_tag`, dan pasangan transfer sudah ada di database, tetapi belum punya endpoint.
+> 🚧 `tag`, `transaction_tag`, dan pasangan transfer sudah ada di database, tetapi belum punya endpoint.
 
 ### Apa yang terjadi saat data dihapus
 
@@ -141,20 +141,19 @@ Inti dari aplikasi — mencatat setiap pemasukan/pengeluaran. Mengimplementasika
 
 ---
 
-#### `budget` 🚧
-Batas pengeluaran untuk satu category dalam rentang waktu tertentu.
+#### `budget`
+Batas pengeluaran untuk satu category, berulang otomatis setiap bulan. Yang sudah terpakai tidak disimpan, tetapi dihitung dari transaksi bulan ini.
 
-| Field         | Tipe    | Keterangan                     |
-| ------------- | ------- | ------------------------------ |
-| `id`          | String  | UUID, Primary Key              |
-| `name`        | String  | Nama budget                    |
-| `note`        | String? | Catatan opsional               |
-| `colorName`   | String  | Nama warna untuk tampilan      |
-| `startAt`     | BigInt  | Awal rentang                   |
-| `endAt`       | BigInt  | Akhir rentang                  |
-| `limitAmount` | BigInt  | Batas pengeluaran              |
-| `userId`      | String  | FK → `user.id`                 |
-| `categoryId`  | String  | FK → `category.id`             |
+| Field          | Tipe    | Keterangan                                                  |
+| -------------- | ------- | ----------------------------------------------------------- |
+| `id`           | String  | UUID, Primary Key                                           |
+| `name`         | String  | Nama budget                                                 |
+| `note`         | String? | Catatan opsional                                            |
+| `colorName`    | String  | Nama warna untuk tampilan                                   |
+| `limitAmount`  | BigInt  | Batas pengeluaran setiap bulan, dalam satuan terkecil       |
+| `currencyCode` | Enum    | Mata uang batasnya                                          |
+| `userId`       | String  | FK → `user.id`                                              |
+| `categoryId`   | String  | FK → `category.id`, UNIQUE bersama `userId`                 |
 
 ---
 
@@ -193,7 +192,7 @@ Label bebas untuk transaksi. Satu transaksi bisa punya banyak tag, dan sebalikny
 
 ### Query untuk endpoint daftar
 
-Dipakai di `GET /user`, `GET /account`, `GET /category`, dan `GET /transaction/datatable`:
+Dipakai di `GET /user`, `GET /account`, `GET /category`, `GET /budget`, dan `GET /transaction/datatable`:
 
 | Query       | Nilai                              | Default     |
 | ----------- | ---------------------------------- | ----------- |
@@ -342,8 +341,8 @@ Kalau mata uang semua akun sama, totalnya memakai mata uang itu. Kalau campur, m
 | `GET`    | `/`      | 🔒   | Ambil semua kategori milik user                   |
 | `GET`    | `/:id`   | 🔒   | Ambil satu kategori                               |
 | `POST`   | `/`      | 🔒   | Buat kategori. 409 jika namanya sudah dipakai     |
-| `PATCH`  | `/:id`   | 🔒   | Update kategori. 409 jika namanya sudah dipakai, atau `type` diganti padahal sudah dipakai transaksi |
-| `DELETE` | `/:id`   | 🔒   | Hapus kategori. Transaksinya tetap ada tanpa kategori |
+| `PATCH`  | `/:id`   | 🔒   | Update kategori. 409 jika namanya sudah dipakai, atau `type` diganti padahal sudah dipakai transaksi atau budget |
+| `DELETE` | `/:id`   | 🔒   | Hapus kategori. Transaksinya tetap ada tanpa kategori, budget-nya ikut terhapus |
 
 **Request Body — `POST /`** (di `PATCH` semuanya opsional)
 ```json
@@ -425,6 +424,42 @@ currencyCode  (IDR | USD | SGD | EUR, required)
   "updatedAt": 1798700000000
 }
 ```
+
+---
+
+### 🐷 Budget — `/api/budget`
+
+| Method   | Endpoint | Auth | Deskripsi                                                              |
+| -------- | -------- | ---- | ---------------------------------------------------------------------- |
+| `GET`    | `/`      | 🔒   | Ambil semua budget milik user, beserta yang sudah terpakai bulan ini   |
+| `GET`    | `/:id`   | 🔒   | Ambil satu budget                                                      |
+| `POST`   | `/`      | 🔒   | Buat budget. 400 jika kategorinya bukan `expense`, 409 jika kategorinya sudah punya budget |
+| `PATCH`  | `/:id`   | 🔒   | Update budget, aturan kategorinya sama dengan `POST`                   |
+| `DELETE` | `/:id`   | 🔒   | Hapus budget. Transaksinya tidak berubah                               |
+
+**Request Body — `POST /`** (di `PATCH` semuanya opsional)
+```json
+{
+  "name": "Makan bulanan",
+  "limitAmount": 1500000,
+  "currencyCode": "IDR",
+  "categoryId": "…",
+  "colorName": "orange",
+  "note": "opsional, maksimal 255 karakter"
+}
+```
+- `limitAmount`: bilangan bulat dalam satuan terkecil, 1 sampai 9.000.000.000.000
+- Di `PATCH`, kalau `currencyCode` diganti tanpa `limitAmount` baru, batas lamanya dikonversi otomatis.
+
+Response-nya ditambah `spentAmount`, yaitu total pengeluaran di kategori itu **bulan ini** dalam mata uang budget. Kecuali di `DELETE`, field itu tidak dikirim.
+
+Awal dan akhir bulan mengikuti timezone di profile, jadi user harus sudah punya profile. Kalau belum dijawab 404.
+
+**Query Params — `GET /`**
+```
+?search=makan&page=1&limit=10&sortBy=createdAt&sortOrder=desc
+```
+- `search`: nama budget atau nama kategori
 
 ---
 

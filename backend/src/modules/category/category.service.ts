@@ -173,6 +173,16 @@ const categoryService = {
           throw new ConflictError(
             "type can't be changed, this category is already used by transactions!",
           );
+
+        // budget hanya untuk category expense
+        const budget = await tx.budget.findFirst({
+          where: { categoryId: id },
+          select: { id: true },
+        });
+        if (budget)
+          throw new ConflictError(
+            "type can't be changed, this category already has a budget!",
+          );
       }
 
       if (dto.name !== undefined)

@@ -73,10 +73,14 @@ src/
 │   │   ├── category.controller.ts
 │   │   ├── category.service.ts
 │   │   └── category.route.ts
-│   └── transaction/
-│       ├── transaction.controller.ts
-│       ├── transaction.service.ts
-│       └── transaction.route.ts
+│   ├── transaction/
+│   │   ├── transaction.controller.ts
+│   │   ├── transaction.service.ts
+│   │   └── transaction.route.ts
+│   └── budget/
+│       ├── budget.controller.ts
+│       ├── budget.service.ts
+│       └── budget.route.ts
 │
 ├── lib/
 │   ├── prisma/
@@ -88,6 +92,7 @@ src/
 │   │   ├── account.type.ts
 │   │   ├── category.type.ts
 │   │   ├── transaction.type.ts
+│   │   ├── budget.type.ts
 │   │   └── params.type.ts      # Query params schema (pagination, filter)
 │   └── utils/                  # Fungsi helper
 │       ├── response.utils.ts   # Standarisasi format response JSON
@@ -97,7 +102,7 @@ src/
 │       ├── cloudinary.utils.ts # Upload & delete file ke Cloudinary
 │       ├── currency.utils.ts   # Konversi mata uang
 │       ├── calculate.utils.ts  # Menghitung saldo akun dari transaksi
-│       ├── date.utils.ts       # Rentang seminggu terakhir & cek timezone
+│       ├── date.utils.ts       # Rentang seminggu terakhir, bulan ini & cek timezone
 │       └── validation.utils.ts # Helper validasi tambahan
 │
 ├── generated/
@@ -132,6 +137,7 @@ Client
   └── /api/account     → accountRouter
   └── /api/category    → categoryRouter
   └── /api/transaction → transactionRouter
+  └── /api/budget      → budgetRouter
   │
   ▼
 [module/xxx.route.ts] — Per-module Middleware Chain

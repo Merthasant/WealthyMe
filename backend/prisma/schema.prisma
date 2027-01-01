@@ -174,15 +174,15 @@ model Transaction {
 }
 
 model Budget {
-  id          String  @id @default(uuid())
-  name        String
-  note        String?
-  colorName   String  @map("color_name")
-  startAt     BigInt  @map("start_at")
-  endAt       BigInt  @map("end_at")
-  limitAmount BigInt  @map("limit_amount")
-  userId      String  @map("user_id")
-  categoryId  String  @map("category_id")
+  id           String       @id @default(uuid())
+  name         String
+  note         String?
+  colorName    String       @map("color_name")
+  // batas pengeluaran setiap bulan, dalam satuan terkecil
+  limitAmount  BigInt       @map("limit_amount")
+  currencyCode currencyType @map("currency_code")
+  userId       String       @map("user_id")
+  categoryId   String       @map("category_id")
 
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
@@ -190,9 +190,9 @@ model Budget {
   createdAt BigInt @default(0) @map("created_at")
   updatedAt BigInt @default(0) @map("updated_at")
 
+  // satu category hanya boleh punya satu budget
+  @@unique([userId, categoryId])
   @@index([userId, name])
-  @@index([userId, startAt, endAt])
-  @@index([userId, categoryId])
   @@map("budget")
 }
 

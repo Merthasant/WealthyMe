@@ -1,4 +1,5 @@
 import NoAccount from "@/components/molecules/account/no-account";
+import BudgetOverview from "@/components/organisms/dashboard/budget-overview";
 import TransactionOverview from "@/components/organisms/dashboard/transaction-overview";
 import TransactionScope from "@/components/organisms/transaction/transaction-scope";
 import { Button } from "@/components/ui/button";
@@ -92,6 +93,8 @@ export default function DashboardPage() {
       ) : (
         <Skeleton className="h-96" />
       )}
+
+      <BudgetOverview />
     </section>
   );
 }
