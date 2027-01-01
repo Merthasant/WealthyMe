@@ -18,9 +18,16 @@ import { getLastWeekRange } from "@/lib/utils/date.utils";
 import { BadRequestError, NotFoundError } from "@/lib/utils/error.utils";
 import { createLogger } from "@/lib/utils/log.utils";
 import validationUtils from "@/lib/utils/validation.utils";
+import { getTotalBalance } from "@/modules/account/account.service";
 import { findOrCreateTags } from "@/modules/tag/tag.service";
 
 const log = createLogger({ service: "transaction-service" });
+
+// tag di setiap transaction, urut abjad
+const transactionTagsSelect = {
+  select: { tag: { select: { id: true, name: true, colorName: true } } },
+  orderBy: { tag: { name: "asc" } },
+} satisfies Prisma.Transaction$transactionTagsArgs;
 
 const transactionSelect: Prisma.TransactionSelect = {
   id: true,
@@ -35,10 +42,7 @@ const transactionSelect: Prisma.TransactionSelect = {
   currencyCode: true,
   receiptUrl: true,
   account: { select: { id: true, name: true } },
-  transactionTags: {
-    select: { tag: { select: { id: true, name: true, colorName: true } } },
-    orderBy: { tag: { name: "asc" } },
-  },
+  transactionTags: transactionTagsSelect,
   createdAt: true,
   updatedAt: true,
 };
@@ -236,7 +240,7 @@ const transactionService = {
 
       const { type = "all", from_date = oneWeekAgo, to_date = now } = option;
 
-      return await tx.transaction.findMany({
+      const transactions = await tx.transaction.findMany({
         where: {
           userId,
           ...(accountId && { accountId }),
@@ -251,9 +255,22 @@ const transactionService = {
           currencyCode: true,
           transactionAt: true,
           category: { select: { id: true, name: true, colorName: true } },
+          transactionTags: transactionTagsSelect,
         },
         orderBy: [{ transactionAt: "asc" }, { id: "asc" }],
       });
+
+      // balance di akhir rentang tanggal, grafiknya dihitung mundur dari sini
+      const { totalBalance, currencyCode } = await getTotalBalance(tx, userId, {
+        accountId,
+        until: to_date,
+      });
+
+      return {
+        endBalance: totalBalance,
+        endBalanceInIdr: toIdr(totalBalance, currencyCode),
+        transactions,
+      };
     });
   },
 

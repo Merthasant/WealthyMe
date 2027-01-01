@@ -395,9 +395,14 @@ Semua endpoint memerlukan query `accountId`, kecuali `/chart`. Kolom **Query** m
 ```
 Tanpa `accountId`, yang diambil adalah transaksi dari semua akun.
 
-Setiap transaksi berisi `amount`, `amountInIdr`, `type`, `currencyCode`, `transactionAt`, dan `category` (`id`, `name`, `colorName`, atau `null`).
+**Data — `GET /chart`**
+```json
+{ "endBalance": 5043250, "endBalanceInIdr": 5043250, "transactions": [] }
+```
+- `endBalance`: saldo di akhir `to_date`, tidak terpengaruh `type`. Mata uangnya sama dengan akun yang dipilih, atau sama dengan `GET /account/summary` kalau tanpa `accountId`
+- `transactions`: setiap transaksi berisi `amount`, `amountInIdr`, `type`, `currencyCode`, `transactionAt`, `category` (`id`, `name`, `colorName`, atau `null`), dan `transactionTags`
 
-Datanya tidak dikelompokkan. Pengelompokan per hari, bulan, tahun, atau category dilakukan di frontend.
+Datanya tidak dikelompokkan. Pengelompokan per hari, bulan, tahun, category, atau tag dilakukan di frontend, begitu juga saldo berjalannya.
 
 > Di `/datatable` dan `/chart`, tanggal yang tidak diisi memakai **seminggu terakhir** menurut timezone di profile. Karena itu user harus sudah punya profile, kalau belum dijawab 404.
 

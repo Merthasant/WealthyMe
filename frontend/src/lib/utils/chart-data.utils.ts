@@ -7,16 +7,20 @@ import {
   parseISO,
 } from "date-fns";
 import type { CurrencyCode } from "../types/account.type";
-import type { ChartTransaction } from "../types/transaction.type";
-import { getColorValue } from "./color.utils";
+import type {
+  ChartTransaction,
+  TransactionType,
+} from "../types/transaction.type";
+import { colorNameList, getColorValue } from "./color.utils";
 
 // satu kelompok batang di grafik, amount dalam satuan terkecil
 export type ChartItem = {
   key: string; // contoh: "2026-12-31"
   label: string; // tulisan di bawah grafik
-  title: string; // tulisan lengkap di tooltip dan tabel
+  title: string; // tulisan lengkap di tooltip
   income: number;
   expense: number;
+  balance: number; // saldo di akhir kelompok ini
 };
 
 // semakin panjang rentangnya, semakin besar kelompoknya
@@ -43,14 +47,15 @@ const getDates = (
   return eachYearOfInterval({ start, end });
 };
 
-// mata uang transaksinya sama semua: pakai mata uang itu, kalau campur: IDR
+// semua transaksi memakai mata uang account: pakai itu, kalau tidak: IDR
 export const getChartCurrency = (
   transactions: ChartTransaction[],
   accountCurrency: CurrencyCode,
 ): CurrencyCode => {
-  const first = transactions[0]?.currencyCode ?? accountCurrency;
-  const isSame = transactions.every((item) => item.currencyCode === first);
-  return isSame ? first : "IDR";
+  const isSame = transactions.every(
+    (item) => item.currencyCode === accountCurrency,
+  );
+  return isSame ? accountCurrency : "IDR";
 };
 
 // amount dalam mata uang grafik
@@ -63,9 +68,11 @@ const getChartAmount = (
     : transaction.amountInIdr;
 
 // from dan to berbentuk "2026-12-31", transactions urut dari yang paling lama
+// endBalance: saldo di akhir rentang tanggal, dalam mata uang grafik
 export const getChartData = (
   transactions: ChartTransaction[],
   currencyCode: CurrencyCode,
+  endBalance: number,
   from: string,
   to: string,
 ): ChartItem[] => {
@@ -95,6 +102,7 @@ export const getChartData = (
       title: format(date, formats.title),
       income: 0,
       expense: 0,
+      balance: 0,
     });
   }
 
@@ -111,66 +119,109 @@ export const getChartData = (
     else item.expense += amount;
   }
 
-  return [...items.values()];
+  // 3. saldo dihitung mundur: saldo sebelumnya = saldo sekarang - income + expense
+  const result = [...items.values()];
+  let balance = endBalance;
+  for (const item of result.toReversed()) {
+    item.balance = balance;
+    balance = balance - item.income + item.expense;
+  }
+
+  return result;
 };
 
+// donat dikelompokkan per category atau per tag
+export type BreakdownGroup = "category" | "tag";
+
 // satu potong donat, amount dalam satuan terkecil
-export type CategoryExpense = {
+export type BreakdownItem = {
   id: string;
   name: string;
   amount: number;
   fill: string; // warna potongannya
 };
 
-const MAX_CATEGORIES = 5; // sisanya digabung menjadi "Other"
+const MAX_ITEMS = 5; // sisanya digabung menjadi "Other"
 
-// total pengeluaran per category, urut dari yang terbesar
-export const getCategoryExpenses = (
+// category atau tag di satu transaksi. tag bisa lebih dari satu
+const getLabels = (transaction: ChartTransaction, group: BreakdownGroup) => {
+  if (group === "tag") return transaction.transactionTags.map(({ tag }) => tag);
+  return transaction.category ? [transaction.category] : [];
+};
+
+// total income atau expense per category atau tag, urut dari yang terbesar
+export const getBreakdown = (
   transactions: ChartTransaction[],
   currencyCode: CurrencyCode,
-): CategoryExpense[] => {
-  // 1. jumlahkan pengeluaran di setiap category
-  const items = new Map<string, CategoryExpense>();
-  for (const transaction of transactions) {
-    if (transaction.type !== "expense") continue;
+  type: TransactionType,
+  group: BreakdownGroup,
+): BreakdownItem[] => {
+  const noLabel = { id: "none", name: `No ${group}`, colorName: "gray" };
 
-    const { category } = transaction;
-    const id = category?.id ?? "no-category";
-    const item = items.get(id) ?? {
-      id,
-      name: category?.name ?? "No category",
-      amount: 0,
-      fill: getColorValue(category?.colorName ?? "gray"),
-    };
-    item.amount += getChartAmount(transaction, currencyCode);
-    items.set(id, item);
+  // 1. jumlahkan amount di setiap category atau tag
+  const items = new Map<string, BreakdownItem & { colorName: string }>();
+  for (const transaction of transactions) {
+    if (transaction.type !== type) continue;
+
+    const amount = getChartAmount(transaction, currencyCode);
+    const labels = getLabels(transaction, group);
+
+    // transaksi dengan 2 tag dihitung penuh di masing-masing tag
+    for (const label of labels.length > 0 ? labels : [noLabel]) {
+      const item = items.get(label.id) ?? { ...label, amount: 0, fill: "" };
+      item.amount += amount;
+      items.set(label.id, item);
+    }
   }
 
   // 2. urutkan dari yang terbesar
   const sorted = [...items.values()].sort((a, b) => b.amount - a.amount);
   // kalau sisanya hanya satu, tidak perlu digabung
-  if (sorted.length <= MAX_CATEGORIES + 1) return sorted;
+  const showAll = sorted.length <= MAX_ITEMS + 1;
+  const shown = showAll ? sorted : sorted.slice(0, MAX_ITEMS);
+  const rest = showAll ? [] : sorted.slice(MAX_ITEMS);
 
-  // 3. gabungkan sisanya
-  const rest = sorted.slice(MAX_CATEGORIES);
-  const other: CategoryExpense = {
+  // 3. beri warna. kalau warnanya sudah dipakai potongan lain, pakai warna
+  // yang masih kosong. abu-abu khusus untuk "No ..." dan "Other"
+  const usedColors = ["gray"];
+  for (const item of shown) {
+    if (item.id === noLabel.id) {
+      item.fill = getColorValue("gray");
+      continue;
+    }
+    const isUsed = usedColors.includes(item.colorName);
+    const freeColor = colorNameList.find((name) => !usedColors.includes(name));
+    const color = isUsed && freeColor ? freeColor : item.colorName;
+    usedColors.push(color);
+    item.fill = getColorValue(color);
+  }
+  if (rest.length === 0) return shown;
+
+  // 4. gabungkan sisanya
+  const other: BreakdownItem = {
     id: "other",
-    name: `Other (${rest.length} categories)`,
+    name: `Other (${rest.length} ${group === "tag" ? "tags" : "categories"})`,
     amount: rest.reduce((total, item) => total + item.amount, 0),
     fill: "var(--muted-foreground)",
   };
-  return [...sorted.slice(0, MAX_CATEGORIES), other];
+  return [...shown, other];
 };
 
-// angka bulat untuk garis grafik, contoh: 87000 -> [0, 50000, 100000]
-export const getChartTicks = (max: number): number[] => {
-  if (max <= 0) return [0];
+// angka bulat untuk garis grafik, contoh: 0 dan 87000 -> [0, 50000, 100000]
+// min bisa di bawah 0 kalau saldonya minus
+export const getChartTicks = (min: number, max: number): number[] => {
+  const range = max - min;
+  if (range <= 0) return [0];
   // jarak antar garis dibulatkan ke atas menjadi 1, 2 atau 5 (x 10, 100, ...)
-  const rough = max / 4;
+  const rough = range / 4;
   const power = 10 ** Math.max(0, Math.floor(Math.log10(rough)));
   const step =
     [1, 2, 5, 10].map((n) => n * power).find((n) => n >= rough) ?? 10 * power;
 
-  const count = Math.ceil(max / step);
-  return Array.from({ length: count + 1 }, (_, index) => index * step);
+  const first = Math.floor(min / step);
+  const last = Math.ceil(max / step);
+  return Array.from(
+    { length: last - first + 1 },
+    (_, index) => (first + index) * step,
+  );
 };

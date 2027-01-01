@@ -38,6 +38,14 @@ export type ChartTransaction = Pick<
   "amount" | "amountInIdr" | "type" | "currencyCode" | "transactionAt"
 > & {
   category: Pick<Categories, "id" | "name" | "colorName"> | null;
+  transactionTags: { tag: TagLabel }[];
+};
+
+export type TransactionChartData = {
+  // balance di akhir rentang tanggal, dalam currency account dan dalam rupiah
+  endBalance: number;
+  endBalanceInIdr: number;
+  transactions: ChartTransaction[];
 };
 
 // yang dikirim ke backend

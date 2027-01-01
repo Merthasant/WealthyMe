@@ -1,5 +1,5 @@
 import { currencyType, Prisma } from "@/generated/prisma/browser";
-import { prisma } from "@/lib/prisma";
+import { prisma, PrismaTx } from "@/lib/prisma";
 import { CreateAccountDTO, UpdateAccountDTO } from "@/lib/types/account.type";
 import { AccountOptionParams } from "@/lib/types/params.type";
 import { calculateAccountBalance } from "@/lib/utils/calculate.utils";
@@ -37,6 +37,52 @@ const compareBalance = (a: AccountBalance, b: AccountBalance) => {
   if (balanceA < balanceB) return -1;
   // balance sama, diurutkan lewat id supaya urutannya tetap
   return a.id > b.id ? 1 : -1;
+};
+
+type TotalBalanceFilter = {
+  accountId?: string;
+  // hanya menghitung transaksi sampai tanggal ini
+  until?: bigint | number;
+};
+
+// total balance satu account, atau semua account kalau accountId kosong
+export const getTotalBalance = async (
+  tx: PrismaTx,
+  userId: string,
+  { accountId, until }: TotalBalanceFilter = {},
+) => {
+  const accounts = await tx.account.findMany({
+    where: { userId, id: accountId },
+    select: { id: true, initialBalance: true, currencyCode: true },
+  });
+
+  const sums = await tx.transaction.groupBy({
+    by: ["accountId", "type", "currencyCode"],
+    where: {
+      account: { userId, id: accountId },
+      deletedAt: null,
+      transactionAt: { lte: until },
+    },
+    _sum: { amount: true },
+  });
+
+  // currency semua account sama: pakai currency itu, kalau campur: IDR
+  const first = accounts[0]?.currencyCode ?? "IDR";
+  const isSame = accounts.every((a) => a.currencyCode === first);
+  const currencyCode = isSame ? first : "IDR";
+
+  let totalBalance = 0n;
+  for (const account of accounts) {
+    const accountSums = sums.filter((row) => row.accountId === account.id);
+    const balance = calculateAccountBalance(account, accountSums);
+    totalBalance += convertCurrency(
+      balance,
+      account.currencyCode,
+      currencyCode,
+    );
+  }
+
+  return { totalBalance, currencyCode };
 };
 
 const accountService = {
@@ -173,34 +219,7 @@ const accountService = {
     log.info({ userId }, "get account summary");
 
     return await prisma.$transaction(async (tx) => {
-      const accounts = await tx.account.findMany({
-        where: { userId },
-        select: { id: true, initialBalance: true, currencyCode: true },
-      });
-
-      const sums = await tx.transaction.groupBy({
-        by: ["accountId", "type", "currencyCode"],
-        where: { account: { userId }, deletedAt: null },
-        _sum: { amount: true },
-      });
-
-      // currency semua account sama: pakai currency itu, kalau campur: IDR
-      const first = accounts[0]?.currencyCode ?? "IDR";
-      const isSame = accounts.every((a) => a.currencyCode === first);
-      const currencyCode = isSame ? first : "IDR";
-
-      let totalBalance = 0n;
-      for (const account of accounts) {
-        const accountSums = sums.filter((row) => row.accountId === account.id);
-        const balance = calculateAccountBalance(account, accountSums);
-        totalBalance += convertCurrency(
-          balance,
-          account.currencyCode,
-          currencyCode,
-        );
-      }
-
-      return { totalBalance, currencyCode };
+      return await getTotalBalance(tx, userId);
     });
   },
 

@@ -1,11 +1,10 @@
 import {
   ChartContainer,
-  ChartLegend,
-  ChartLegendContent,
   ChartTooltip,
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart";
+import type { ChartSeries } from "@/hooks/use-chart-series";
 import type { ChartType } from "@/hooks/use-chart-type";
 import type { CurrencyCode } from "@/lib/types/account.type";
 import { getChartTicks, type ChartItem } from "@/lib/utils/chart-data.utils";
@@ -19,41 +18,42 @@ import {
   CartesianGrid,
   ComposedChart,
   Line,
+  ReferenceLine,
   XAxis,
   YAxis,
 } from "recharts";
 
-// nama dan warna income dan expense, dipakai juga oleh legend dan tooltip
+// nama dan warna setiap isi grafik, dipakai juga oleh tooltip
 const chartConfig = {
   income: { label: "Income", color: "var(--income)" },
   expense: { label: "Expense", color: "var(--expense)" },
+  balance: { label: "Balance", color: "var(--balance)" },
 } satisfies ChartConfig;
-
-// urutan di grafik, legend dan tooltip
-const seriesList = ["income", "expense"] as const;
-type SeriesName = (typeof seriesList)[number];
 
 interface TransactionChartProps {
   type: ChartType;
+  // yang ditampilkan, sisanya dinonaktifkan user
+  visibleSeries: ChartSeries[];
   data: ChartItem[];
   currencyCode: CurrencyCode;
 }
 
-// grafik income dan expense, modelnya batang, garis atau area
+// grafik income, expense dan balance, modelnya batang, garis atau area
 export default function TransactionChart({
   type,
+  visibleSeries,
   data,
   currencyCode,
 }: TransactionChartProps) {
-  const ticks = getChartTicks(
-    Math.max(...data.flatMap((item) => [item.income, item.expense])),
-  );
+  // angka di kiri mengikuti yang tampil saja, dan selalu dimulai dari 0
+  const values = data.flatMap((item) => visibleSeries.map((name) => item[name]));
+  const ticks = getChartTicks(Math.min(0, ...values), Math.max(0, ...values));
 
   return (
     <ChartContainer
       config={chartConfig}
       // satu layar: tingginya mengisi sisa kartu
-      className="mb-3 aspect-auto h-72 w-full one-screen:mb-1 one-screen:h-auto one-screen:min-h-32 one-screen:flex-1"
+      className="aspect-auto h-72 w-full one-screen:h-auto one-screen:min-h-20 one-screen:flex-1"
     >
       {/* ComposedChart bisa berisi Bar, Line maupun Area */}
       <ComposedChart data={data} barGap={2}>
@@ -70,7 +70,7 @@ export default function TransactionChart({
         <YAxis
           width="auto"
           ticks={ticks}
-          domain={[0, ticks[ticks.length - 1]]}
+          domain={[ticks[0], ticks[ticks.length - 1]]}
           tickLine={false}
           axisLine={false}
           tickFormatter={(amount: number) =>
@@ -83,20 +83,18 @@ export default function TransactionChart({
               labelFormatter={(_, payload) => payload[0]?.payload.title}
               formatter={(amount, name) => (
                 <TooltipRow
-                  name={name as SeriesName}
+                  name={name as ChartSeries}
                   value={formatCurrency(Number(amount), currencyCode)}
                 />
               )}
             />
           }
         />
-        {/* itemSorter null: urutannya sama dengan seriesList, bukan abjad */}
-        <ChartLegend
-          verticalAlign="top"
-          itemSorter={null}
-          content={<ChartLegendContent className="justify-start" />}
-        />
-        {seriesList.map((name) => renderSeries(type, name, data.length === 1))}
+        {/* garis 0, supaya terlihat kalau saldonya minus */}
+        {ticks[0] < 0 && <ReferenceLine y={0} />}
+        {visibleSeries.map((name) =>
+          renderSeries(type, name, data.length === 1),
+        )}
       </ComposedChart>
     </ChartContainer>
   );
@@ -105,12 +103,13 @@ export default function TransactionChart({
 // isOnePoint: garis butuh minimal 2 titik, jadi 1 titik digambar sebagai bulatan
 const renderSeries = (
   type: ChartType,
-  name: SeriesName,
+  name: ChartSeries,
   isOnePoint: boolean,
 ) => {
   const color = `var(--color-${name})`;
 
-  if (type === "bar")
+  // saldo bukan jumlah per hari, jadi di model batang tetap berupa garis
+  if (type === "bar" && name !== "balance")
     return (
       <Bar
         key={name}
@@ -121,7 +120,7 @@ const renderSeries = (
       />
     );
 
-  if (type === "line")
+  if (type !== "area")
     return (
       <Line
         key={name}
@@ -148,7 +147,7 @@ const renderSeries = (
 };
 
 interface TooltipRowProps {
-  name: SeriesName;
+  name: ChartSeries;
   value: string;
 }
 

@@ -70,11 +70,11 @@ export default function DashboardPage() {
         />
       )}
 
-      {balance !== undefined && baseCurrency && chartQuery.data ? (
+      {balance !== undefined && baseCurrency && chartQuery.data?.data ? (
         // satu layar: isi yang panjang di scroll di dalam kartunya sendiri
         <div className="grid gap-4 xl:grid-cols-3 one-screen:min-h-0 one-screen:flex-1 one-screen:grid-rows-[auto_minmax(0,5fr)_minmax(0,6fr)] one-screen:gap-3 one-screen:*:data-[slot=card]:gap-2 one-screen:*:data-[slot=card]:[--card-spacing:--spacing(3)]">
           <TransactionOverview
-            transactions={chartQuery.data.data ?? []}
+            chartData={chartQuery.data.data}
             accountId={selectedAccount?.id}
             balance={balance}
             baseCurrency={baseCurrency}

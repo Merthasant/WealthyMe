@@ -4,28 +4,29 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart";
 import type { CurrencyCode } from "@/lib/types/account.type";
-import type { CategoryExpense } from "@/lib/utils/chart-data.utils";
+import type { BreakdownItem } from "@/lib/utils/chart-data.utils";
 import {
   formatCompactCurrency,
   formatCurrency,
 } from "@/lib/utils/currency-format.utils";
 import { Pie, PieChart } from "recharts";
 
-// nama dan warna tiap category sudah ada di data, jadi config nya kosong
+// nama dan warna tiap potongan sudah ada di data, jadi config nya kosong
 const chartConfig = {} satisfies ChartConfig;
 
-interface CategoryChartProps {
-  data: CategoryExpense[];
+interface BreakdownChartProps {
+  data: BreakdownItem[];
+  // total sebenarnya. jumlah semua tag bisa lebih besar dari ini
+  total: number;
   currencyCode: CurrencyCode;
 }
 
-// grafik donat pengeluaran per category, beserta daftarnya
-export default function CategoryChart({
+// grafik donat per category atau tag, beserta daftarnya
+export default function BreakdownChart({
   data,
+  total,
   currencyCode,
-}: CategoryChartProps) {
-  const total = data.reduce((sum, item) => sum + item.amount, 0);
-
+}: BreakdownChartProps) {
   return (
     // daftarnya di samping donat kalau kartunya cukup lebar, kalau tidak di bawahnya
     <div className="flex flex-col items-center gap-6 @md:flex-row @md:gap-10 one-screen:h-full one-screen:flex-row one-screen:gap-4">
@@ -33,17 +34,19 @@ export default function CategoryChart({
         {/* total di tengah donat, ditaruh sebelum grafik supaya tooltip di atasnya */}
         <div className="absolute inset-0 flex flex-col items-center justify-center">
           <p className="text-xs text-muted-foreground">Total</p>
-          <p className="text-lg font-semibold one-screen:text-sm">
+          <p className="text-lg font-semibold one-screen:text-xs">
             {formatCompactCurrency(total, currencyCode)}
           </p>
         </div>
 
-        <ChartContainer config={chartConfig} className="aspect-square h-52 one-screen:h-[min(100cqh,38cqw)]">
+        <ChartContainer config={chartConfig} 
+          className="aspect-square h-52 one-screen:h-[min(100cqh,38cqw)]"
+        >
           <PieChart>
             <ChartTooltip
               content={({ active, payload }) => {
                 const item = payload?.[0]?.payload as
-                  | CategoryExpense
+                  | BreakdownItem
                   | undefined;
                 if (!active || !item) return null;
 

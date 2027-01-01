@@ -1,5 +1,4 @@
-import CategoryChart from "@/components/molecules/dashboard/category-chart";
-import ChartTable from "@/components/molecules/dashboard/chart-table";
+import ChartSeriesToggle from "@/components/molecules/dashboard/chart-series-toggle";
 import ChartTypeTabs from "@/components/molecules/dashboard/chart-type-tabs";
 import StatCard from "@/components/molecules/dashboard/stat-card";
 import TransactionChart from "@/components/molecules/dashboard/transaction-chart";
@@ -10,19 +9,17 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { useChartSeries } from "@/hooks/use-chart-series";
 import { useChartType } from "@/hooks/use-chart-type";
 import type { CurrencyCode } from "@/lib/types/account.type";
-import type { ChartTransaction } from "@/lib/types/transaction.type";
+import type { TransactionChartData } from "@/lib/types/transaction.type";
 import { cn } from "@/lib/utils";
-import {
-  getCategoryExpenses,
-  getChartCurrency,
-  getChartData,
-} from "@/lib/utils/chart-data.utils";
+import { getChartCurrency, getChartData } from "@/lib/utils/chart-data.utils";
 import { formatCurrency } from "@/lib/utils/currency-format.utils";
+import BreakdownCard from "./breakdown-card";
 
 interface TransactionOverviewProps {
-  transactions: ChartTransaction[];
+  chartData: TransactionChartData;
   // kosong artinya semua account
   accountId?: string;
   // saldo sebenarnya, tidak mengikuti tanggal yang dipilih
@@ -38,7 +35,7 @@ interface TransactionOverviewProps {
 // ringkasan dan grafik satu atau semua account, sesuai rentang tanggalnya
 // isinya langsung menempati grid 3 kolom di halaman dashboard
 export default function TransactionOverview({
-  transactions,
+  chartData,
   accountId,
   balance,
   baseCurrency,
@@ -47,10 +44,17 @@ export default function TransactionOverview({
   isUpdating,
 }: TransactionOverviewProps) {
   const [chartType, setChartType] = useChartType();
+  const [visibleSeries, toggleSeries] = useChartSeries();
+  const { transactions, endBalance, endBalanceInIdr } = chartData;
 
   const currencyCode = getChartCurrency(transactions, baseCurrency);
-  const data = getChartData(transactions, currencyCode, from, to);
-  const categoryExpenses = getCategoryExpenses(transactions, currencyCode);
+  const data = getChartData(
+    transactions,
+    currencyCode,
+    currencyCode === baseCurrency ? endBalance : endBalanceInIdr,
+    from,
+    to,
+  );
 
   const income = data.reduce((total, item) => total + item.income, 0);
   const expense = data.reduce((total, item) => total + item.expense, 0);
@@ -82,7 +86,7 @@ export default function TransactionOverview({
 
       <Card className={cn("xl:col-span-2", fadeClass)}>
         <CardHeader>
-          <CardTitle>Income and expense</CardTitle>
+          <CardTitle>Cash flow</CardTitle>
           <CardAction>
             <ChartTypeTabs value={chartType} onChange={setChartType} />
           </CardAction>
@@ -92,12 +96,16 @@ export default function TransactionOverview({
             <EmptyText>No transactions in these dates.</EmptyText>
           ) : (
             <>
+              <ChartSeriesToggle
+                visibleSeries={visibleSeries}
+                onToggle={toggleSeries}
+              />
               <TransactionChart
                 type={chartType}
+                visibleSeries={visibleSeries}
                 data={data}
                 currencyCode={currencyCode}
               />
-              <ChartTable data={data} currencyCode={currencyCode} />
             </>
           )}
           {currencyCode !== baseCurrency && (
@@ -109,22 +117,13 @@ export default function TransactionOverview({
         </CardContent>
       </Card>
 
-      <Card className={fadeClass}>
-        <CardHeader>
-          <CardTitle>Expense by category</CardTitle>
-        </CardHeader>
-        {/* satu layar: ukuran donat mengikuti tinggi kartunya */}
-        <CardContent className="@container min-h-0 flex-1 one-screen:[container-type:size]">
-          {categoryExpenses.length === 0 ? (
-            <EmptyText>No expenses in these dates.</EmptyText>
-          ) : (
-            <CategoryChart
-              data={categoryExpenses}
-              currencyCode={currencyCode}
-            />
-          )}
-        </CardContent>
-      </Card>
+      <BreakdownCard
+        transactions={transactions}
+        income={income}
+        expense={expense}
+        currencyCode={currencyCode}
+        className={fadeClass}
+      />
     </>
   );
 }
