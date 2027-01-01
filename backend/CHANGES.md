@@ -294,7 +294,6 @@ Beberapa bagian dokumen sudah berbeda dengan kode sejak awal, dan sekarang ikut 
 - Daftar transaksi yang sudah dihapus. Restore dan hapus permanen ada, tetapi isinya tidak bisa dilihat.
 - Ganti password dan nama oleh user sendiri, lupa password, dan verifikasi email.
 - Kurs masih angka tetap di [currency.utils.ts](src/lib/utils/currency.utils.ts). `amountInIdr` memakai kurs saat transaksi disimpan.
-- Tipe category tidak dicocokkan dengan tipe transaksi.
 
 **Sebelum deploy**
 - Hasil `npm run build` belum bisa dijalankan dengan `node`, karena alias `@/` tidak diterjemahkan oleh `tsc`.

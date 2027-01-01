@@ -53,8 +53,9 @@ export type TransactionListParams = TransactionOptionParams & {
   accountId: string;
 };
 
+// tanpa accountId artinya transaksi dari semua account
 export type TransactionChartParams = TransactionChartOptionParams & {
-  accountId: string;
+  accountId?: string;
 };
 
 const maxAmount = 9_000_000_000_000; // satuan terkecil, sama dengan backend

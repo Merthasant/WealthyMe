@@ -24,6 +24,12 @@ export type Accounts = {
   updatedAt: number;
 };
 
+// total balance semua account
+export type AccountSummary = {
+  totalBalance: number;
+  currencyCode: CurrencyCode;
+};
+
 // yang dikirim ke backend
 export type CreateAccountDTO = Pick<
   Accounts,

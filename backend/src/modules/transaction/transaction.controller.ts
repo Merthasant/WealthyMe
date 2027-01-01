@@ -80,8 +80,6 @@ const transactionController = {
   // get transaction chart
   async getTransactionChart(req: Request, res: Response) {
     const { accountId } = req.validatedQuery as TransactionIdQuery;
-    if (!accountId)
-      return responseUtils.error(res, 400, "account id is required!");
     const userId = req.userId;
     if (!userId)
       return responseUtils.error(

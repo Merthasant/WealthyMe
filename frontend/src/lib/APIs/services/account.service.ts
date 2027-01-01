@@ -1,5 +1,6 @@
 import type {
   Accounts,
+  AccountSummary,
   CreateAccountDTO,
   UpdateAccountDTO,
 } from "@/lib/types/account.type";
@@ -37,6 +38,16 @@ export const getAllAccounts = async (
   const res = await instance.get<ApiResponse<Accounts[]>>("/account", {
     params,
   });
+  return res.data;
+};
+
+// get total balance semua account
+export const getAccountSummary = async (): Promise<
+  ApiResponse<AccountSummary>
+> => {
+  const res = await instance.get<ApiResponse<AccountSummary>>(
+    "/account/summary",
+  );
   return res.data;
 };
 

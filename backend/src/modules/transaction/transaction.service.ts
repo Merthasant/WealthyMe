@@ -1,4 +1,8 @@
-import { currencyType, Prisma } from "@/generated/prisma/browser";
+import {
+  currencyType,
+  Prisma,
+  transactionType,
+} from "@/generated/prisma/browser";
 import { prisma, PrismaTx } from "@/lib/prisma";
 import {
   TransactionChartOptionParams,
@@ -11,7 +15,7 @@ import {
 import cloudinaryUtils from "@/lib/utils/cloudinary.utils";
 import { convertCurrency } from "@/lib/utils/currency.utils";
 import { getLastWeekRange } from "@/lib/utils/date.utils";
-import { NotFoundError } from "@/lib/utils/error.utils";
+import { BadRequestError, NotFoundError } from "@/lib/utils/error.utils";
 import { createLogger } from "@/lib/utils/log.utils";
 import validationUtils from "@/lib/utils/validation.utils";
 
@@ -36,17 +40,22 @@ const transactionSelect: Prisma.TransactionSelect = {
 const toIdr = (amount: bigint, currencyCode: currencyType) =>
   convertCurrency(amount, currencyCode, "IDR");
 
-// category harus milik user itu sendiri
+// category harus milik user itu sendiri, dan type nya sama dengan type transaction
 const validateCategory = async (
   tx: PrismaTx,
   categoryId: string,
+  type: transactionType,
   userId: string,
 ) => {
   const categoryData = await tx.category.findUnique({
     where: { id: categoryId, userId },
-    select: { id: true },
+    select: { type: true },
   });
   if (!categoryData) throw new NotFoundError("category not found!");
+  if (categoryData.type !== type)
+    throw new BadRequestError(
+      `this category is for ${categoryData.type}, not for ${type}!`,
+    );
 };
 
 // ambil transaction, sekalian memastikan account dan transaction nya milik user
@@ -70,6 +79,8 @@ const findOwnedTransaction = async (
             select: {
               id: true,
               amount: true,
+              type: true,
+              categoryId: true,
               currencyCode: true,
               deletedAt: true,
               receiptPublicId: true,
@@ -96,9 +107,10 @@ const findOwnedTransaction = async (
 };
 
 // validasi user dan account, lalu ambil timezone untuk default tanggal
+// accountId kosong artinya semua account milik user
 const findUserTimezone = async (
   tx: PrismaTx,
-  accountId: string,
+  accountId: string | undefined,
   userId: string,
 ) => {
   // existing user, profile dan account dengan 1 query
@@ -118,7 +130,7 @@ const findUserTimezone = async (
     throw new NotFoundError("this user don't have a profile!");
 
   // validation account
-  if (!userData.accounts[0])
+  if (accountId && !userData.accounts[0])
     throw new NotFoundError("account on this user is not found!");
 
   return userData.profile.timezone;
@@ -202,14 +214,13 @@ const transactionService = {
     });
   },
 
-  // find all for chart
+  // find all for chart, tanpa accountId artinya semua account milik user
   async findAllForChart(
     option: TransactionChartOptionParams,
-    accountId: string,
+    accountId: string | undefined,
     userId: string,
   ) {
     validationUtils.requiredValue(userId, "user id");
-    validationUtils.requiredValue(accountId, "account id");
     log.info({ option, accountId, userId }, "find transactions for chart");
 
     return await prisma.$transaction(async (tx) => {
@@ -221,7 +232,7 @@ const transactionService = {
       return await tx.transaction.findMany({
         where: {
           userId,
-          accountId,
+          ...(accountId && { accountId }),
           deletedAt: null,
           transactionAt: { gte: from_date, lte: to_date },
           ...(type !== "all" && { type }),
@@ -306,7 +317,7 @@ const transactionService = {
         throw new NotFoundError("account on this user is not found!");
 
       // validation category
-      await validateCategory(tx, dto.categoryId, userId);
+      await validateCategory(tx, dto.categoryId, dto.type, userId);
 
       return await tx.transaction.create({
         data: {
@@ -340,9 +351,12 @@ const transactionService = {
         userId,
       );
 
-      // validation category
-      if (dto.categoryId !== undefined)
-        await validateCategory(tx, dto.categoryId, userId);
+      // validation category, kalau salah satunya berubah keduanya harus tetap cocok
+      const type = dto.type ?? transactionData.type;
+      const categoryId = dto.categoryId ?? transactionData.categoryId;
+      const isChanged = dto.type !== undefined || dto.categoryId !== undefined;
+      if (isChanged && categoryId)
+        await validateCategory(tx, categoryId, type, userId);
 
       const container: Prisma.TransactionUncheckedUpdateInput = {
         ...(dto.amount !== undefined && { amount: dto.amount }),

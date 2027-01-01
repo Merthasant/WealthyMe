@@ -2,6 +2,7 @@ import { queryOptions, useMutation, useQuery } from "@tanstack/react-query";
 import {
   createAccount,
   deleteAccount,
+  getAccountSummary,
   getAllAccounts,
   getOneAccount,
   updateAccount,
@@ -38,6 +39,27 @@ type UseGetOneAccountParams = {
 export const useGetOneAccount = (params: UseGetOneAccountParams) => {
   return useQuery({
     ...getQueryOptionsOneAccount(params.id),
+    ...params.queryConfig,
+  });
+};
+
+// get total balance semua account
+const getQueryOptionsAccountSummary = () => {
+  return queryOptions({
+    queryKey: [...accountQueryKey, "summary"],
+    queryFn: getAccountSummary,
+  });
+};
+
+type UseGetAccountSummaryParams = {
+  queryConfig?: QueryConfig<typeof getQueryOptionsAccountSummary>;
+};
+
+export const useGetAccountSummary = (
+  params: UseGetAccountSummaryParams = {},
+) => {
+  return useQuery({
+    ...getQueryOptionsAccountSummary(),
     ...params.queryConfig,
   });
 };

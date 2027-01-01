@@ -9,7 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import type { Accounts } from "@/lib/types/account.type";
+import type { CurrencyCode } from "@/lib/types/account.type";
 import type { ChartTransaction } from "@/lib/types/transaction.type";
 import { getChartCurrency, getChartData } from "@/lib/utils/chart-data.utils";
 import { formatCurrency } from "@/lib/utils/currency-format.utils";
@@ -17,19 +17,23 @@ import { Link } from "react-router-dom";
 
 interface TransactionOverviewProps {
   transactions: ChartTransaction[];
-  account: Accounts;
+  // kosong artinya semua account
+  accountId?: string;
+  // currency account, atau currency total balance kalau semua account
+  baseCurrency: CurrencyCode;
   from: string;
   to: string;
 }
 
-// ringkasan dan grafik satu account, sesuai rentang tanggalnya
+// ringkasan dan grafik satu atau semua account, sesuai rentang tanggalnya
 export default function TransactionOverview({
   transactions,
-  account,
+  accountId,
+  baseCurrency,
   from,
   to,
 }: TransactionOverviewProps) {
-  const currencyCode = getChartCurrency(transactions, account.currencyCode);
+  const currencyCode = getChartCurrency(transactions, baseCurrency);
   const data = getChartData(transactions, currencyCode, from, to);
 
   const income = data.reduce((total, item) => total + item.income, 0);
@@ -52,15 +56,18 @@ export default function TransactionOverview({
       <Card>
         <CardHeader>
           <CardTitle>Income and expense</CardTitle>
-          <CardAction>
-            <Button variant={"outline"} asChild>
-              <Link
-                to={`/dashboard/transactions?accountId=${account.id}&from=${from}&to=${to}`}
-              >
-                See transactions
-              </Link>
-            </Button>
-          </CardAction>
+          {/* halaman transactions hanya bisa menampilkan satu account */}
+          {accountId && (
+            <CardAction>
+              <Button variant={"outline"} asChild>
+                <Link
+                  to={`/dashboard/transactions?accountId=${accountId}&from=${from}&to=${to}`}
+                >
+                  See transactions
+                </Link>
+              </Button>
+            </CardAction>
+          )}
         </CardHeader>
         <CardContent>
           {data.length === 0 ? (
@@ -73,10 +80,10 @@ export default function TransactionOverview({
               <ChartTable data={data} currencyCode={currencyCode} />
             </>
           )}
-          {currencyCode !== account.currencyCode && (
+          {currencyCode !== baseCurrency && (
             <p className="mt-3 text-xs text-muted-foreground">
               Amounts are shown in {currencyCode}, because not all transactions
-              use {account.currencyCode}.
+              use {baseCurrency}.
             </p>
           )}
         </CardContent>

@@ -300,6 +300,7 @@ timezone    (string, required pada create, harus timezone yang valid)
 | -------- | -------- | ---- | ---------------------------------------- |
 | `POST`   | `/`      | 🔒   | Buat akun/dompet baru                    |
 | `GET`    | `/`      | 🔒   | Ambil semua akun milik user, dengan `balance` |
+| `GET`    | `/summary` | 🔒 | Total saldo semua akun                   |
 | `GET`    | `/:id`   | 🔒   | Ambil satu akun berdasarkan ID, dengan `balance` |
 | `PATCH`  | `/:id`   | 🔒   | Update akun                              |
 | `DELETE` | `/:id`   | 🔒   | Hapus akun **beserta semua transaksinya** |
@@ -316,6 +317,12 @@ timezone    (string, required pada create, harus timezone yang valid)
 ```
 
 Kalau `PATCH` mengganti `currencyCode` tanpa `initialBalance`, saldo awalnya dikonversi otomatis ke mata uang baru.
+
+**Data — `GET /summary`**
+```json
+{ "totalBalance": 5043250, "currencyCode": "IDR" }
+```
+Kalau mata uang semua akun sama, totalnya memakai mata uang itu. Kalau campur, memakai IDR.
 
 `balance` hanya ada di response `GET`. Response `POST`, `PATCH`, dan `DELETE` berisi `initialBalance` saja.
 
@@ -335,7 +342,7 @@ Kalau `PATCH` mengganti `currencyCode` tanpa `initialBalance`, saldo awalnya dik
 | `GET`    | `/`      | 🔒   | Ambil semua kategori milik user                   |
 | `GET`    | `/:id`   | 🔒   | Ambil satu kategori                               |
 | `POST`   | `/`      | 🔒   | Buat kategori. 409 jika namanya sudah dipakai     |
-| `PATCH`  | `/:id`   | 🔒   | Update kategori. 409 jika namanya sudah dipakai   |
+| `PATCH`  | `/:id`   | 🔒   | Update kategori. 409 jika namanya sudah dipakai, atau `type` diganti padahal sudah dipakai transaksi |
 | `DELETE` | `/:id`   | 🔒   | Hapus kategori. Transaksinya tetap ada tanpa kategori |
 
 **Request Body — `POST /`** (di `PATCH` semuanya opsional)
@@ -358,13 +365,13 @@ Kalau `PATCH` mengganti `currencyCode` tanpa `initialBalance`, saldo awalnya dik
 
 ### 💸 Transaction — `/api/transaction`
 
-Semua endpoint memerlukan query `accountId`. Kolom **Query** menunjukkan mana yang juga memerlukan `transactionId`.
+Semua endpoint memerlukan query `accountId`, kecuali `/chart`. Kolom **Query** menunjukkan mana yang juga memerlukan `transactionId`.
 
 | Method   | Endpoint     | Auth | Query                         | Deskripsi                                       |
 | -------- | ------------ | ---- | ----------------------------- | ----------------------------------------------- |
 | `GET`    | `/`          | 🔒   | `accountId` + `transactionId` | Ambil satu transaksi                            |
 | `GET`    | `/datatable` | 🔒   | `accountId`                   | Ambil transaksi dengan filter, pagination, sort |
-| `GET`    | `/chart`     | 🔒   | `accountId`                   | Ambil semua transaksi di rentang tanggal untuk grafik |
+| `GET`    | `/chart`     | 🔒   | `accountId` (opsional)        | Ambil semua transaksi di rentang tanggal untuk grafik |
 | `POST`   | `/`          | 🔒   | `accountId`                   | Buat transaksi baru (bisa upload receipt)       |
 | `PATCH`  | `/`          | 🔒   | `accountId` + `transactionId` | Update transaksi                                |
 | `DELETE` | `/`          | 🔒   | `accountId` + `transactionId` | Soft delete transaksi                           |
@@ -385,6 +392,8 @@ Semua endpoint memerlukan query `accountId`. Kolom **Query** menunjukkan mana ya
 ```
 ?accountId=xxx&type=all&from_date=<unix ms>&to_date=<unix ms>
 ```
+Tanpa `accountId`, yang diambil adalah transaksi dari semua akun.
+
 Datanya tidak dikelompokkan. Pengelompokan per hari, bulan, atau tahun dilakukan di frontend.
 
 > Di `/datatable` dan `/chart`, tanggal yang tidak diisi memakai **seminggu terakhir** menurut timezone di profile. Karena itu user harus sudah punya profile, kalau belum dijawab 404.
@@ -394,7 +403,7 @@ Datanya tidak dikelompokkan. Pengelompokan per hari, bulan, atau tahun dilakukan
 receipt       (file gambar, maksimal 20 MB, opsional)
 amount        (bilangan bulat dalam satuan terkecil, 1 sampai 9.000.000.000.000, required)
 type          (income | expense, required)
-categoryId    (string UUID, harus milik user, required)
+categoryId    (string UUID, harus milik user dan tipenya sama dengan `type`, required)
 transactionAt (number - unix timestamp dalam milidetik, required)
 note          (string, maksimal 255 karakter, opsional)
 currencyCode  (IDR | USD | SGD | EUR, required)

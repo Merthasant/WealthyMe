@@ -167,6 +167,43 @@ const accountService = {
     });
   },
 
+  // total balance semua account
+  async getSummary(userId: string) {
+    validationUtils.requiredValue(userId, "user id");
+    log.info({ userId }, "get account summary");
+
+    return await prisma.$transaction(async (tx) => {
+      const accounts = await tx.account.findMany({
+        where: { userId },
+        select: { id: true, initialBalance: true, currencyCode: true },
+      });
+
+      const sums = await tx.transaction.groupBy({
+        by: ["accountId", "type", "currencyCode"],
+        where: { account: { userId }, deletedAt: null },
+        _sum: { amount: true },
+      });
+
+      // currency semua account sama: pakai currency itu, kalau campur: IDR
+      const first = accounts[0]?.currencyCode ?? "IDR";
+      const isSame = accounts.every((a) => a.currencyCode === first);
+      const currencyCode = isSame ? first : "IDR";
+
+      let totalBalance = 0n;
+      for (const account of accounts) {
+        const accountSums = sums.filter((row) => row.accountId === account.id);
+        const balance = calculateAccountBalance(account, accountSums);
+        totalBalance += convertCurrency(
+          balance,
+          account.currencyCode,
+          currencyCode,
+        );
+      }
+
+      return { totalBalance, currencyCode };
+    });
+  },
+
   // create
   async create(dto: CreateAccountDTO, userId: string) {
     validationUtils.requiredValue(userId, "user id");

@@ -7,6 +7,7 @@ import TransactionScope from "@/components/organisms/transaction/transaction-sco
 import { useTransactionScope } from "@/hooks/use-transaction-scope";
 import { useGetAllTransaction } from "@/lib/queries/transaction.query";
 import type { TransactionIds } from "@/lib/types/transaction.type";
+import { formatCurrency } from "@/lib/utils/currency-format.utils";
 import { toEndOfDay, toStartOfDay } from "@/lib/utils/date-input.utils";
 import {
   getCategoryTypeParam,
@@ -32,7 +33,10 @@ export default function TransactionListPage() {
   const type = getCategoryTypeParam(searchParams, "all");
 
   // account dan rentang tanggal
-  const { accountQuery, accounts, account, from, to } = useTransactionScope();
+  const { accountQuery, accounts, selectedAccount, from, to } =
+    useTransactionScope();
+  // belum ada yang dipilih, pakai account pertama
+  const account = selectedAccount ?? accounts[0];
   const accountId = account?.id ?? "";
 
   const optionParams = {
@@ -60,7 +64,8 @@ export default function TransactionListPage() {
         <>
           <TransactionScope
             accounts={accounts}
-            account={account}
+            accountId={account.id}
+            balance={formatCurrency(account.balance, account.currencyCode)}
             from={from}
             to={to}
           />

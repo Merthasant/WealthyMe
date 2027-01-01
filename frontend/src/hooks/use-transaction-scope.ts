@@ -24,10 +24,9 @@ export const useTransactionScope = () => {
   });
   const accounts = accountQuery.data?.data ?? [];
 
-  // account di URL, kalau tidak ada memakai account pertama
+  // account di URL, kosong kalau belum ada yang dipilih
   const accountIdParam = searchParams.get("accountId");
-  const account =
-    accounts.find((item) => item.id === accountIdParam) ?? accounts[0];
+  const selectedAccount = accounts.find((item) => item.id === accountIdParam);
 
-  return { accountQuery, accounts, account, from, to };
+  return { accountQuery, accounts, selectedAccount, from, to };
 };

@@ -45,6 +45,23 @@ const accountController = {
     }
   },
 
+  // get total balance semua account
+  async getAccountSummary(req: Request, res: Response) {
+    const userId = req.userId;
+    if (!userId) return responseUtils.error(res, 400, "user id is required!");
+    try {
+      const dto = await accountService.getSummary(userId);
+      return responseUtils.success(
+        res,
+        200,
+        "account summary found successfully!",
+        dto,
+      );
+    } catch (err) {
+      return catchAllErrors(res, err);
+    }
+  },
+
   // create account
   async createAccount(req: Request, res: Response) {
     const { name, type, currencyCode, colorName, initialBalance } =

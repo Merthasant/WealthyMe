@@ -4,38 +4,53 @@ import TransactionScope from "@/components/organisms/transaction/transaction-sco
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTransactionScope } from "@/hooks/use-transaction-scope";
+import { useGetAccountSummary } from "@/lib/queries/account.query";
 import { useGetTransactionChart } from "@/lib/queries/transaction.query";
 import { cn } from "@/lib/utils";
+import { formatCurrency } from "@/lib/utils/currency-format.utils";
 import { toEndOfDay, toStartOfDay } from "@/lib/utils/date-input.utils";
 import { keepPreviousData } from "@tanstack/react-query";
 
 export default function DashboardPage() {
-  const { accountQuery, accounts, account, from, to } = useTransactionScope();
+  // belum ada account yang dipilih, yang ditampilkan semua account
+  const { accountQuery, accounts, selectedAccount, from, to } =
+    useTransactionScope();
+  const hasAccount = accounts.length > 0;
+
+  // get total balance semua account
+  const summaryQuery = useGetAccountSummary();
+  const summary = summaryQuery.data?.data;
+
+  // balance account yang dipilih, atau total semua account
+  const balance = selectedAccount?.balance ?? summary?.totalBalance;
+  const baseCurrency = selectedAccount?.currencyCode ?? summary?.currencyCode;
 
   // get data grafik, menunggu account nya ada dulu
   const chartQuery = useGetTransactionChart({
     optionParams: {
-      accountId: account?.id ?? "",
+      accountId: selectedAccount?.id,
       type: "all",
       from_date: toStartOfDay(from),
       to_date: toEndOfDay(to),
     },
     // grafik lama tetap tampil selama data yang baru diambil
-    queryConfig: { enabled: !!account, placeholderData: keepPreviousData },
+    queryConfig: { enabled: hasAccount, placeholderData: keepPreviousData },
   });
 
-  if (accountQuery.isSuccess && !account) return <NoAccount />;
+  if (accountQuery.isSuccess && !hasAccount) return <NoAccount />;
 
-  if (accountQuery.isError || chartQuery.isError)
+  const failedQuery = [accountQuery, summaryQuery, chartQuery].find(
+    (query) => query.isError,
+  );
+
+  if (failedQuery)
     return (
       <section className="flex flex-col items-center gap-3 py-16 text-sm">
         <p>Your dashboard couldn't be loaded.</p>
         <Button
           type="button"
           variant={"outline"}
-          onClick={() =>
-            accountQuery.isError ? accountQuery.refetch() : chartQuery.refetch()
-          }
+          onClick={() => failedQuery.refetch()}
         >
           Try again
         </Button>
@@ -44,16 +59,22 @@ export default function DashboardPage() {
 
   return (
     <section className="flex flex-col px-4 pb-6">
-      {account && (
+      {hasAccount && (
         <TransactionScope
           accounts={accounts}
-          account={account}
+          accountId={selectedAccount?.id}
+          allowAll
+          balance={
+            balance !== undefined && baseCurrency
+              ? formatCurrency(balance, baseCurrency)
+              : undefined
+          }
           from={from}
           to={to}
         />
       )}
 
-      {account && chartQuery.data ? (
+      {baseCurrency && chartQuery.data ? (
         <div
           className={cn(
             "transition-opacity",
@@ -62,7 +83,8 @@ export default function DashboardPage() {
         >
           <TransactionOverview
             transactions={chartQuery.data.data ?? []}
-            account={account}
+            accountId={selectedAccount?.id}
+            baseCurrency={baseCurrency}
             from={from}
             to={to}
           />

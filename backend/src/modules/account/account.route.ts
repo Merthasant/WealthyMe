@@ -16,6 +16,12 @@ router.post(
   validationMiddleware.validateBody(createAccountSchema),
   accountController.createAccount,
 );
+// harus di atas "/:id", supaya "summary" tidak dianggap id
+router.get(
+  "/summary",
+  accessMiddleware.verifyUser,
+  accountController.getAccountSummary,
+);
 router.get(
   "/:id",
   accessMiddleware.verifyUser,

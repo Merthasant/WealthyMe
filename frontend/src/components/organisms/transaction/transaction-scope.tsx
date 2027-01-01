@@ -9,12 +9,17 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { Accounts } from "@/lib/types/account.type";
-import { formatCurrency } from "@/lib/utils/currency-format.utils";
 import { useUpdateSearchParams } from "@/lib/utils/set-params.utils";
+
+// nilai untuk pilihan "All accounts"
+const ALL = "all";
 
 interface TransactionScopeProps {
   accounts: Accounts[];
-  account: Accounts;
+  // kosong artinya semua account, hanya bisa kalau allowAll
+  accountId?: string;
+  allowAll?: boolean;
+  balance?: string;
   from: string;
   to: string;
 }
@@ -22,7 +27,9 @@ interface TransactionScopeProps {
 // pilih account dan rentang tanggal, disimpan di URL seperti filter lainnya
 export default function TransactionScope({
   accounts,
-  account,
+  accountId,
+  allowAll = false,
+  balance,
   from,
   to,
 }: TransactionScopeProps) {
@@ -35,14 +42,17 @@ export default function TransactionScope({
           Account
         </Label>
         <Select
-          value={account.id}
-          onValueChange={(v) => updateParams({ accountId: v, page: null })}
+          value={accountId ?? ALL}
+          onValueChange={(v) =>
+            updateParams({ accountId: v === ALL ? null : v, page: null })
+          }
         >
           <SelectTrigger className="w-full" id="transaction-account">
             <SelectValue />
           </SelectTrigger>
           <SelectContent position="popper">
             <SelectGroup>
+              {allowAll && <SelectItem value={ALL}>All accounts</SelectItem>}
               {accounts.map((item) => (
                 <SelectItem key={item.id} value={item.id}>
                   {item.name}
@@ -80,10 +90,10 @@ export default function TransactionScope({
       </div>
 
       <div className="sm:ms-auto sm:text-right">
-        <p className="text-muted-foreground text-sm">Balance</p>
-        <p className="text-xl font-bold tabular-nums">
-          {formatCurrency(account.balance, account.currencyCode)}
+        <p className="text-muted-foreground text-sm">
+          {accountId ? "Balance" : "Total balance"}
         </p>
+        <p className="text-xl font-bold tabular-nums">{balance ?? "..."}</p>
       </div>
     </section>
   );

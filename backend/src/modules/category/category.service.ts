@@ -152,7 +152,7 @@ const categoryService = {
         where: { id: userId },
         select: {
           id: true,
-          categories: { where: { id }, select: { id: true } },
+          categories: { where: { id }, select: { id: true, type: true } },
         },
       });
       // validation user
@@ -161,6 +161,19 @@ const categoryService = {
       // validation category
       const categoryData = userData.categories[0];
       if (!categoryData) throw new NotFoundError("category not found!");
+
+      // type tidak boleh diganti kalau sudah dipakai, supaya tetap sama dengan type transaction
+      // transaction yang sudah dihapus ikut dihitung, karena masih bisa di restore
+      if (dto.type !== undefined && dto.type !== categoryData.type) {
+        const used = await tx.transaction.findFirst({
+          where: { categoryId: id },
+          select: { id: true },
+        });
+        if (used)
+          throw new ConflictError(
+            "type can't be changed, this category is already used by transactions!",
+          );
+      }
 
       if (dto.name !== undefined)
         await validateUniqueName(tx, dto.name, userId, id);
