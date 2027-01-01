@@ -1,4 +1,5 @@
 import ThemeToggle from "@/components/molecules/theme-toggle.molecule";
+import QuickAddBtn from "@/components/molecules/transaction/quick-add-btn";
 import { AppSidebar } from "@/components/organisms/dashboard/sidebar/app-sidebar";
 import {
   adminNavMenu,
@@ -60,7 +61,8 @@ export default function DashboardLayout() {
               </BreadcrumbList>
             </Breadcrumb>
           </div>
-          <div className="ml-auto px-4">
+          <div className="ml-auto flex items-center gap-2 px-4">
+            <QuickAddBtn />
             <ThemeToggle />
           </div>
         </header>

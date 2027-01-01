@@ -92,3 +92,17 @@ export const transactionFormSchema = z
 
 export type TransactionFormInput = z.input<typeof transactionFormSchema>;
 export type TransactionFormOutput = z.output<typeof transactionFormSchema>;
+
+// yang diisi user di quick add, currency nya mengikuti account
+export const quickAddFormSchema = z.object({
+  amount: z.coerce
+    .number<string | number>({ message: "amount must be a number" })
+    .positive({ message: "amount must be greater than 0" })
+    .max(90_000_000_000, { message: "amount is too large" }),
+  type: z.enum(transactionTypeList),
+  accountId: z.string().min(1, { message: "account is required" }),
+  categoryId: z.string().min(1, { message: "category is required" }),
+});
+
+export type QuickAddFormInput = z.input<typeof quickAddFormSchema>;
+export type QuickAddFormOutput = z.output<typeof quickAddFormSchema>;

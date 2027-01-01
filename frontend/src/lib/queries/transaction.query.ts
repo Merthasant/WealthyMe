@@ -19,14 +19,16 @@ import type {
   TransactionListParams,
 } from "../types/transaction.type";
 import { accountQueryKey } from "./account.query";
+import { budgetQueryKey } from "./budget.query";
 
 // awalan semua query transaction
 export const transactionQueryKey = ["transaction"];
 
-// balance account dihitung dari transaction, jadi data account ikut di refresh
+// balance account dan budget dihitung dari transaction, jadi datanya ikut di refresh
 export const refreshTransactions = (queryClient: QueryClient) => {
   queryClient.invalidateQueries({ queryKey: transactionQueryKey });
   queryClient.invalidateQueries({ queryKey: accountQueryKey });
+  queryClient.invalidateQueries({ queryKey: budgetQueryKey });
 };
 
 // get all transaction
