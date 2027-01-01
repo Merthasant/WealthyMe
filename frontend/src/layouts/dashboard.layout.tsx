@@ -1,3 +1,4 @@
+import ThemeToggle from "@/components/molecules/theme-toggle.molecule";
 import { AppSidebar } from "@/components/organisms/dashboard/sidebar/app-sidebar";
 import { navMenu } from "@/components/organisms/dashboard/sidebar/nav-menu";
 import {
@@ -55,6 +56,9 @@ export default function DashboardLayout() {
                 )}
               </BreadcrumbList>
             </Breadcrumb>
+          </div>
+          <div className="ml-auto px-4">
+            <ThemeToggle />
           </div>
         </header>
         <Outlet />
