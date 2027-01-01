@@ -36,7 +36,7 @@ export default function ChartSeriesToggle({
             )}
           >
             <span
-              className="size-2 rounded-[2px]"
+              className="size-2 rounded-xs"
               style={{
                 backgroundColor: isVisible
                   ? `var(--${name})`

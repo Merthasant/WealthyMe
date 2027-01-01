@@ -46,7 +46,9 @@ export default function TransactionChart({
   currencyCode,
 }: TransactionChartProps) {
   // angka di kiri mengikuti yang tampil saja, dan selalu dimulai dari 0
-  const values = data.flatMap((item) => visibleSeries.map((name) => item[name]));
+  const values = data.flatMap((item) =>
+    visibleSeries.map((name) => item[name]),
+  );
   const ticks = getChartTicks(Math.min(0, ...values), Math.max(0, ...values));
 
   return (
@@ -155,7 +157,7 @@ const TooltipRow = ({ name, value }: TooltipRowProps) => {
   return (
     <div className="flex flex-1 items-center gap-2">
       <span
-        className="size-2.5 rounded-[2px]"
+        className="size-2.5 rounded-xs"
         style={{ backgroundColor: chartConfig[name].color }}
       />
       <span className="text-muted-foreground">{chartConfig[name].label}</span>

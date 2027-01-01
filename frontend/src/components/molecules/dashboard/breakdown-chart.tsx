@@ -39,15 +39,14 @@ export default function BreakdownChart({
           </p>
         </div>
 
-        <ChartContainer config={chartConfig} 
+        <ChartContainer
+          config={chartConfig}
           className="aspect-square h-52 one-screen:h-[min(100cqh,38cqw)]"
         >
           <PieChart>
             <ChartTooltip
               content={({ active, payload }) => {
-                const item = payload?.[0]?.payload as
-                  | BreakdownItem
-                  | undefined;
+                const item = payload?.[0]?.payload as BreakdownItem | undefined;
                 if (!active || !item) return null;
 
                 return (
@@ -82,7 +81,7 @@ export default function BreakdownChart({
         {data.map((item) => (
           <li key={item.id} className="flex items-center gap-2">
             <span
-              className="size-2.5 shrink-0 rounded-[2px]"
+              className="size-2.5 shrink-0 rounded-xs"
               style={{ backgroundColor: item.fill }}
             />
             <span className="truncate">{item.name}</span>
