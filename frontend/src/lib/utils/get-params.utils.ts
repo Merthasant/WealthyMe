@@ -1,3 +1,4 @@
+import { isValid, parseISO } from "date-fns";
 import type {
   AccountSoryByParam,
   AccountTypeParam,
@@ -97,5 +98,6 @@ export const getDateParam = (
 ): string => {
   const raw = searchParams.get(key);
   if (raw === null || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return fallback;
-  return Number.isNaN(Date.parse(raw)) ? fallback : raw;
+  // tanggal yang tidak ada, misal 2026-02-31, juga ditolak
+  return isValid(parseISO(raw)) ? raw : fallback;
 };

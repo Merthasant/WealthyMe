@@ -67,7 +67,8 @@ export default function CategoryChart({
               startAngle={90}
               endAngle={-270}
               stroke="var(--card)"
-              strokeWidth={2}
+              // celah antar potongan, tidak perlu kalau potongannya hanya satu
+              strokeWidth={data.length > 1 ? 2 : 0}
             />
           </PieChart>
         </ChartContainer>

@@ -8,7 +8,8 @@ import { useSearchParams } from "react-router-dom";
 export const useTransactionScope = () => {
   const [searchParams] = useSearchParams();
 
-  const from = getDateParam(searchParams, "from", getDaysAgo(30));
+  // awalnya 30 hari terakhir, hari ini ikut dihitung
+  const from = getDateParam(searchParams, "from", getDaysAgo(29));
   const to = getDateParam(searchParams, "to", getDaysAgo(0));
 
   // get all accounts data untuk pilihan account

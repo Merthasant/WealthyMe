@@ -1,4 +1,4 @@
-import { Input } from "@/components/ui/input";
+import DateRangePicker from "@/components/molecules/date-range-picker.molecule";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -66,29 +66,17 @@ export default function TransactionScope({
         </Select>
       </div>
 
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="transaction-from" className="text-muted-foreground">
-          From
+      <div className="flex flex-col gap-2 w-full sm:w-auto">
+        <Label htmlFor="transaction-dates" className="text-muted-foreground">
+          Dates
         </Label>
-        <Input
-          id="transaction-from"
-          type="date"
-          max={to}
-          value={from}
-          onChange={(e) => updateParams({ from: e.target.value, page: null })}
-        />
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="transaction-to" className="text-muted-foreground">
-          To
-        </Label>
-        <Input
-          id="transaction-to"
-          type="date"
-          min={from}
-          value={to}
-          onChange={(e) => updateParams({ to: e.target.value, page: null })}
+        <DateRangePicker
+          id="transaction-dates"
+          from={from}
+          to={to}
+          onChange={(newFrom, newTo) =>
+            updateParams({ from: newFrom, to: newTo, page: null })
+          }
         />
       </div>
 
