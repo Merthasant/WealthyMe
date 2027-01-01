@@ -35,7 +35,9 @@ export type Transactions = {
 export type ChartTransaction = Pick<
   Transactions,
   "amount" | "amountInIdr" | "type" | "currencyCode" | "transactionAt"
->;
+> & {
+  category: Pick<Categories, "id" | "name" | "colorName"> | null;
+};
 
 // yang dikirim ke backend
 export type CreateTransactionDTO = {

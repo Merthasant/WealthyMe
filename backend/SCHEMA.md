@@ -394,7 +394,9 @@ Semua endpoint memerlukan query `accountId`, kecuali `/chart`. Kolom **Query** m
 ```
 Tanpa `accountId`, yang diambil adalah transaksi dari semua akun.
 
-Datanya tidak dikelompokkan. Pengelompokan per hari, bulan, atau tahun dilakukan di frontend.
+Setiap transaksi berisi `amount`, `amountInIdr`, `type`, `currencyCode`, `transactionAt`, dan `category` (`id`, `name`, `colorName`, atau `null`).
+
+Datanya tidak dikelompokkan. Pengelompokan per hari, bulan, tahun, atau category dilakukan di frontend.
 
 > Di `/datatable` dan `/chart`, tanggal yang tidak diisi memakai **seminggu terakhir** menurut timezone di profile. Karena itu user harus sudah punya profile, kalau belum dijawab 404.
 

@@ -8,6 +8,7 @@ import {
 } from "date-fns";
 import type { CurrencyCode } from "../types/account.type";
 import type { ChartTransaction } from "../types/transaction.type";
+import { getColorValue } from "./color.utils";
 
 // satu kelompok batang di grafik, amount dalam satuan terkecil
 export type ChartItem = {
@@ -52,6 +53,15 @@ export const getChartCurrency = (
   return isSame ? first : "IDR";
 };
 
+// amount dalam mata uang grafik
+const getChartAmount = (
+  transaction: ChartTransaction,
+  currencyCode: CurrencyCode,
+): number =>
+  transaction.currencyCode === currencyCode
+    ? transaction.amount
+    : transaction.amountInIdr;
+
 // from dan to berbentuk "2026-12-31", transactions urut dari yang paling lama
 export const getChartData = (
   transactions: ChartTransaction[],
@@ -95,16 +105,61 @@ export const getChartData = (
     );
     if (!item) continue;
 
-    const isSameCurrency = transaction.currencyCode === currencyCode;
-    const amount = isSameCurrency
-      ? transaction.amount
-      : transaction.amountInIdr;
+    const amount = getChartAmount(transaction, currencyCode);
 
     if (transaction.type === "income") item.income += amount;
     else item.expense += amount;
   }
 
   return [...items.values()];
+};
+
+// satu potong donat, amount dalam satuan terkecil
+export type CategoryExpense = {
+  id: string;
+  name: string;
+  amount: number;
+  fill: string; // warna potongannya
+};
+
+const MAX_CATEGORIES = 5; // sisanya digabung menjadi "Other"
+
+// total pengeluaran per category, urut dari yang terbesar
+export const getCategoryExpenses = (
+  transactions: ChartTransaction[],
+  currencyCode: CurrencyCode,
+): CategoryExpense[] => {
+  // 1. jumlahkan pengeluaran di setiap category
+  const items = new Map<string, CategoryExpense>();
+  for (const transaction of transactions) {
+    if (transaction.type !== "expense") continue;
+
+    const { category } = transaction;
+    const id = category?.id ?? "no-category";
+    const item = items.get(id) ?? {
+      id,
+      name: category?.name ?? "No category",
+      amount: 0,
+      fill: getColorValue(category?.colorName ?? "gray"),
+    };
+    item.amount += getChartAmount(transaction, currencyCode);
+    items.set(id, item);
+  }
+
+  // 2. urutkan dari yang terbesar
+  const sorted = [...items.values()].sort((a, b) => b.amount - a.amount);
+  // kalau sisanya hanya satu, tidak perlu digabung
+  if (sorted.length <= MAX_CATEGORIES + 1) return sorted;
+
+  // 3. gabungkan sisanya
+  const rest = sorted.slice(MAX_CATEGORIES);
+  const other: CategoryExpense = {
+    id: "other",
+    name: `Other (${rest.length} categories)`,
+    amount: rest.reduce((total, item) => total + item.amount, 0),
+    fill: "var(--muted-foreground)",
+  };
+  return [...sorted.slice(0, MAX_CATEGORIES), other];
 };
 
 // angka bulat untuk garis grafik, contoh: 87000 -> [0, 50000, 100000]

@@ -18,3 +18,9 @@ export const colorNameList = Object.keys(COLOR_CLASS) as ColorName[];
 // warna yang tidak ada di daftar memakai warna primary
 export const getColorClass = (colorName: string): string =>
   COLOR_CLASS[colorName as ColorName] ?? "bg-primary";
+
+// warna yang sama dalam bentuk nilai css, untuk grafik
+export const getColorValue = (colorName: string): string =>
+  colorName in COLOR_CLASS
+    ? `var(--color-${colorName}-600)`
+    : "var(--primary)";

@@ -1,3 +1,4 @@
+import CategoryChart from "@/components/molecules/dashboard/category-chart";
 import ChartTable from "@/components/molecules/dashboard/chart-table";
 import StatCard from "@/components/molecules/dashboard/stat-card";
 import TransactionChart from "@/components/molecules/dashboard/transaction-chart";
@@ -11,7 +12,11 @@ import {
 } from "@/components/ui/card";
 import type { CurrencyCode } from "@/lib/types/account.type";
 import type { ChartTransaction } from "@/lib/types/transaction.type";
-import { getChartCurrency, getChartData } from "@/lib/utils/chart-data.utils";
+import {
+  getCategoryExpenses,
+  getChartCurrency,
+  getChartData,
+} from "@/lib/utils/chart-data.utils";
 import { formatCurrency } from "@/lib/utils/currency-format.utils";
 import { Link } from "react-router-dom";
 
@@ -35,6 +40,7 @@ export default function TransactionOverview({
 }: TransactionOverviewProps) {
   const currencyCode = getChartCurrency(transactions, baseCurrency);
   const data = getChartData(transactions, currencyCode, from, to);
+  const categoryExpenses = getCategoryExpenses(transactions, currencyCode);
 
   const income = data.reduce((total, item) => total + item.income, 0);
   const expense = data.reduce((total, item) => total + item.expense, 0);
@@ -88,6 +94,20 @@ export default function TransactionOverview({
           )}
         </CardContent>
       </Card>
+
+      {categoryExpenses.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Expense by category</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <CategoryChart
+              data={categoryExpenses}
+              currencyCode={currencyCode}
+            />
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

@@ -250,6 +250,7 @@ const transactionService = {
           type: true,
           currencyCode: true,
           transactionAt: true,
+          category: { select: { id: true, name: true, colorName: true } },
         },
         orderBy: [{ transactionAt: "asc" }, { id: "asc" }],
       });
