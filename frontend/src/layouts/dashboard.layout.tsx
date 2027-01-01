@@ -1,4 +1,5 @@
 import { AppSidebar } from "@/components/organisms/dashboard/sidebar/app-sidebar";
+import { navMenu } from "@/components/organisms/dashboard/sidebar/nav-menu";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -13,9 +14,15 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { Outlet } from "react-router-dom";
+import { Link, Outlet, useLocation } from "react-router-dom";
 
 export default function DashboardLayout() {
+  const { pathname } = useLocation();
+  // di halaman dashboard sendiri cukup tulisan "Dashboard"
+  const page = navMenu.find(
+    (item) => item.url === pathname && item.url !== "/dashboard",
+  );
+
   return (
     <SidebarProvider>
       <AppSidebar />
@@ -29,15 +36,23 @@ export default function DashboardLayout() {
             />
             <Breadcrumb>
               <BreadcrumbList>
-                <BreadcrumbItem className="hidden md:block">
-                  <BreadcrumbLink href="#">
-                    Build Your Application
-                  </BreadcrumbLink>
-                </BreadcrumbItem>
-                <BreadcrumbSeparator className="hidden md:block" />
-                <BreadcrumbItem>
-                  <BreadcrumbPage>Data Fetching</BreadcrumbPage>
-                </BreadcrumbItem>
+                {page ? (
+                  <>
+                    <BreadcrumbItem className="hidden md:block">
+                      <BreadcrumbLink asChild>
+                        <Link to="/dashboard">Dashboard</Link>
+                      </BreadcrumbLink>
+                    </BreadcrumbItem>
+                    <BreadcrumbSeparator className="hidden md:block" />
+                    <BreadcrumbItem>
+                      <BreadcrumbPage>{page.title}</BreadcrumbPage>
+                    </BreadcrumbItem>
+                  </>
+                ) : (
+                  <BreadcrumbItem>
+                    <BreadcrumbPage>Dashboard</BreadcrumbPage>
+                  </BreadcrumbItem>
+                )}
               </BreadcrumbList>
             </Breadcrumb>
           </div>

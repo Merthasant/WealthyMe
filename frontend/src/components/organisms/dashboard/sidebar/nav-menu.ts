@@ -1,0 +1,11 @@
+import type { NavMainType } from "@/lib/types/dashboard.type";
+import { History, LayoutDashboard, Tags, User, Wallet } from "lucide-react";
+
+// isi menu sidebar, judulnya dipakai juga di header halaman
+export const navMenu: NavMainType = [
+  { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
+  { title: "Transactions", url: "/dashboard/transactions", icon: History },
+  { title: "Accounts", url: "/dashboard/accounts", icon: Wallet },
+  { title: "Categories", url: "/dashboard/categories", icon: Tags },
+  { title: "Profile", url: "/dashboard/profile", icon: User },
+];

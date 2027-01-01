@@ -12,7 +12,7 @@ import type { CurrencyCode } from "../types/account.type";
 const LOCALE: Record<CurrencyCode, string> = {
   IDR: "id-ID",
   USD: "en-US",
-  SGD: "en-SG",
+  SGD: "en-US", // hasilnya "SGD 2.50", kalau en-SG "$2.50" sama seperti USD
   EUR: "de-DE",
 };
 
@@ -66,7 +66,7 @@ function formatCompactCurrency(
 // Contoh pemakaian:
 // formatCurrency(1500000, "IDR")   -> "Rp 1.500.000"
 // formatCurrency(150000050, "USD") -> "$1,500,000.50"
-// formatCurrency(250075, "SGD")    -> "$2,500.75"
+// formatCurrency(250075, "SGD")    -> "SGD 2,500.75"
 // formatCurrency(150000000, "EUR") -> "1.500.000,00 €"
 
 export {

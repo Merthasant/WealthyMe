@@ -18,22 +18,26 @@ import {
   createUserInputSchema,
   type CreateUserInput,
 } from "@/lib/types/user.type";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "@/store/auth.store";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Mail, RectangleEllipsis, TicketCheck, User } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
-import { Link, Navigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 
 export default function RegisterPage() {
   const setAccessToken = useAuthStore((state) => state.setAccessToken);
 
-  const mutate = useAuthRegister({
+  const queryClient = useQueryClient();
+  const registerMutate = useAuthRegister({
     mutationConfig: {
       onSuccess: (data) => {
         const accessToken = data.data?.token.accessToken;
         if (!accessToken) throw new Error("Access token is missing");
+        // buang data user sebelumnya, kalau sesinya habis tanpa logout
+        queryClient.clear();
+        // setelah ini PublicRoute yang memindahkan ke dashboard
         setAccessToken(accessToken);
-        return <Navigate to={"/dashboard"} />;
       },
     },
   });
@@ -49,8 +53,8 @@ export default function RegisterPage() {
     },
   });
 
-  const onSubmit = async (data: CreateUserInput) => {
-    await mutate.mutateAsync(data);
+  const onSubmit = (data: CreateUserInput) => {
+    registerMutate.mutate(data);
   };
 
   return (
@@ -62,14 +66,14 @@ export default function RegisterPage() {
               <h1 className="text-2xl lg:text-3xl font-bold">
                 Welcome to{" "}
                 <span>
-                  <span className="text-primary">Wealty</span>
+                  <span className="text-primary">Wealthy</span>
                   <span className="text-muted-foreground font-light">Me</span>
                 </span>{" "}
                 Website
               </h1>
             </FieldLegend>
             <FieldDescription>
-              easy to manage you transaction in your pesonality
+              Easily manage your personal transactions
             </FieldDescription>
 
             <FieldGroup>
@@ -162,15 +166,18 @@ export default function RegisterPage() {
                 )}
               />
 
-              {/* submit */}
+              {registerMutate.error && (
+                <FieldError>{registerMutate.error.message}</FieldError>
+              )}
 
+              {/* submit */}
               <Field>
                 <Button
-                  disabled={form.formState.isSubmitting}
+                  disabled={registerMutate.isPending}
                   className="font-bold"
                   type="submit"
                 >
-                  {form.formState.isSubmitting
+                  {registerMutate.isPending
                     ? "Creating Account..."
                     : "Add new account"}
                 </Button>
@@ -182,7 +189,7 @@ export default function RegisterPage() {
 
               <Field>
                 <p className="text-center text-sm text-muted-foreground col-span-2">
-                  have a account?{" "}
+                  Already have an account?{" "}
                   <Link to="/sign-in" className="text-primary hover:underline">
                     Sign in
                   </Link>

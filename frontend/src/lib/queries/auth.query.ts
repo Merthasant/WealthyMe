@@ -11,8 +11,6 @@ import type { MutationConfig } from "../types/query.type";
 import type { CreateUserInput } from "../types/user.type";
 
 // auth me query
-export const getAccessToken = () => useAuthStore.getState().accessToken;
-
 export const getAuthQueryKey = () => ["auth", "me"];
 
 const getAuthMeQueryOptions = () => {
@@ -23,9 +21,11 @@ const getAuthMeQueryOptions = () => {
 };
 
 export const useAuthMe = () => {
+  const accessToken = useAuthStore((s) => s.accessToken);
+
   return useQuery({
     ...getAuthMeQueryOptions(),
-    enabled: !!getAccessToken,
+    enabled: !!accessToken,
     retry: false,
     staleTime: Infinity,
   });

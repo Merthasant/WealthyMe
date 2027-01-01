@@ -13,8 +13,6 @@ import type {
 import type { MutationConfig } from "../types/query.type";
 
 // get profile
-const getAccessToken = () => useAuthStore.getState().accessToken;
-
 export const getProfileQueryKey = () => ["profile", "get"];
 
 const getProfileQueryOptions = () => {
@@ -25,9 +23,11 @@ const getProfileQueryOptions = () => {
 };
 
 export const useGetProfile = () => {
+  const accessToken = useAuthStore((s) => s.accessToken);
+
   return useQuery({
     ...getProfileQueryOptions(),
-    enabled: !!getAccessToken,
+    enabled: !!accessToken,
     staleTime: 1000 * 60 * 60, // 1 hour
     refetchOnWindowFocus: false,
   });

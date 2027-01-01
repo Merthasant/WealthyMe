@@ -12,8 +12,9 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  useSidebar,
 } from "@/components/ui/sidebar";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import type { NavMainType } from "@/lib/types/dashboard.type";
 import { ArrowRight } from "lucide-react";
 
@@ -24,6 +25,9 @@ export function NavMain({
   items: NavMainType;
   label?: string;
 }) {
+  const { pathname } = useLocation();
+  const { setOpenMobile } = useSidebar();
+
   return (
     <SidebarGroup>
       {label && <SidebarGroupLabel>{label}</SidebarGroupLabel>}
@@ -64,12 +68,17 @@ export function NavMain({
             );
           return (
             <SidebarMenuItem key={item.title}>
-              <Link to={item.url}>
-                <SidebarMenuButton tooltip={item.title}>
+              <SidebarMenuButton
+                asChild
+                tooltip={item.title}
+                isActive={pathname === item.url}
+              >
+                {/* di mobile sidebar menutupi halaman, jadi ditutup dulu */}
+                <Link to={item.url} onClick={() => setOpenMobile(false)}>
                   {item.icon && <item.icon />}
-                  {item.title}
-                </SidebarMenuButton>
-              </Link>
+                  <span>{item.title}</span>
+                </Link>
+              </SidebarMenuButton>
             </SidebarMenuItem>
           );
         })}

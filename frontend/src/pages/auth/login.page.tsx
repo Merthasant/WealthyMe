@@ -14,23 +14,27 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Mail, RectangleEllipsis } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
 
-import { Link, Navigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import ContinueWithAuth from "@/components/molecules/auth/continue-with.auth";
 import AuthFormContainer from "@/components/organisms/auth/form-container";
 import AuthContainer from "@/components/organisms/auth/container";
 import { loginSchema, type LoginInput } from "@/lib/types/auth.type";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "@/store/auth.store";
 import { useAuthLogin } from "@/lib/queries/auth.query";
 
 export default function LoginPage() {
   const setAccessToken = useAuthStore((state) => state.setAccessToken);
-  const mutate = useAuthLogin({
+  const queryClient = useQueryClient();
+  const loginMutate = useAuthLogin({
     mutationConfig: {
       onSuccess: (data) => {
         const accessToken = data.data?.token.accessToken;
         if (!accessToken) throw new Error("Access token is missing");
+        // buang data user sebelumnya, kalau sesinya habis tanpa logout
+        queryClient.clear();
+        // setelah ini PublicRoute yang memindahkan ke dashboard
         setAccessToken(accessToken);
-        return <Navigate to={"/dashboard"} />;
       },
     },
   });
@@ -41,8 +45,8 @@ export default function LoginPage() {
       password: "",
     },
   });
-  const onSubmit = async (data: LoginInput) => {
-    await mutate.mutateAsync(data);
+  const onSubmit = (data: LoginInput) => {
+    loginMutate.mutate(data);
   };
 
   return (
@@ -107,10 +111,14 @@ export default function LoginPage() {
                 )}
               />
 
+              {loginMutate.error && (
+                <FieldError>{loginMutate.error.message}</FieldError>
+              )}
+
               {/* field button submit */}
               <Field>
-                <Button disabled={form.formState.isSubmitting} type="submit">
-                  {form.formState.isSubmitting
+                <Button disabled={loginMutate.isPending} type="submit">
+                  {loginMutate.isPending
                     ? "Signing in..."
                     : "Sign in to your account"}
                 </Button>

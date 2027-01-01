@@ -59,7 +59,9 @@ const interceptors = (instance: AxiosInstance): void => {
       if (
         status === 401 &&
         !originalRequest._retry &&
-        !originalRequest.url?.includes("/auth/refresh")
+        !originalRequest.url?.includes("/auth/refresh") &&
+        // 401 saat login artinya password salah, bukan token kedaluwarsa
+        !originalRequest.url?.includes("/auth/login")
       ) {
         if (isRefreshing) {
           return new Promise((resolve, reject) => {

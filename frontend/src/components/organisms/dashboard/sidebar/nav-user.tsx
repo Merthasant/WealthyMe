@@ -13,6 +13,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useGetProfile } from "@/lib/queries/profile.query";
 import { getUiAvatarUrlRandomColor } from "@/lib/utils/avatar-generate.utils";
 import { useAuthLogout, useAuthMe } from "@/lib/queries/auth.query";
@@ -43,17 +44,9 @@ export function NavUser() {
   const queryClient = useQueryClient();
 
   // get user
-  const {
-    data: userData,
-    isLoading: userLoading,
-    isError: userError,
-  } = useAuthMe();
+  const { data: userData, isLoading: userLoading } = useAuthMe();
   // get user profile
-  const {
-    data: profileData,
-    isLoading: profileLoading,
-    isError: profileError,
-  } = useGetProfile();
+  const { data: profileData, isLoading: profileLoading } = useGetProfile();
 
   // lebih reusable
   const avatarImageUrl = getAvatarImageUrl(
@@ -77,9 +70,8 @@ export function NavUser() {
     },
   });
 
-  if (profileLoading || userLoading) return <h1>woop.</h1>;
-  if (profileError) alert("profile error");
-  if (userError) alert("user Error");
+  // kalau gagal diambil, menu tetap tampil supaya user masih bisa logout
+  if (profileLoading || userLoading) return <Skeleton className="h-12" />;
 
   const logoutHandler = async () => {
     await mutateLogout.mutateAsync(undefined);
@@ -103,7 +95,9 @@ export function NavUser() {
               </Avatar>
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium">
-                  {profileData?.data?.displayName || userData?.data?.name}
+                  {profileData?.data?.displayName ||
+                    userData?.data?.name ||
+                    "unknown"}
                 </span>
                 <span className="truncate text-xs">
                   {userData?.data?.email ?? "unknown"}
@@ -129,7 +123,9 @@ export function NavUser() {
                 </Avatar>
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-medium">
-                    {profileData?.data?.displayName || userData?.data?.name}
+                    {profileData?.data?.displayName ||
+                    userData?.data?.name ||
+                    "unknown"}
                   </span>
                   <span className="truncate text-xs">
                     {userData?.data?.email ?? "unknown"}
