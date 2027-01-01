@@ -44,7 +44,7 @@ export default function TransactionOverview({
           value={formatCurrency(expense, currencyCode)}
         />
         <StatCard
-          label="Income minus expense"
+          label="Balance"
           value={formatCurrency(income - expense, currencyCode)}
         />
       </div>
