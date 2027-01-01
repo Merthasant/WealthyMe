@@ -1,14 +1,13 @@
 import NoAccount from "@/components/molecules/account/no-account";
 import BudgetOverview from "@/components/organisms/dashboard/budget-overview";
-import RecentTransactions from "@/components/organisms/dashboard/recent-transactions";
 import TransactionOverview from "@/components/organisms/dashboard/transaction-overview";
+import TransactionTable from "@/components/organisms/dashboard/transaction-table";
 import TransactionScope from "@/components/organisms/transaction/transaction-scope";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTransactionScope } from "@/hooks/use-transaction-scope";
 import { useGetAccountSummary } from "@/lib/queries/account.query";
 import { useGetTransactionChart } from "@/lib/queries/transaction.query";
-import { cn } from "@/lib/utils";
 import { toEndOfDay, toStartOfDay } from "@/lib/utils/date-input.utils";
 import { keepPreviousData } from "@tanstack/react-query";
 
@@ -59,7 +58,8 @@ export default function DashboardPage() {
     );
 
   return (
-    <section className="flex flex-col px-4 pb-6">
+    // satu layar: tingginya sisa layar setelah header (4rem, atau 3rem kalau sidebar ditutup)
+    <section className="flex flex-col px-4 pb-6 one-screen:h-[calc(100svh-4rem)] one-screen:pb-3 one-screen:group-has-data-[collapsible=icon]/sidebar-wrapper:h-[calc(100svh-3rem)]">
       {hasAccount && (
         <TransactionScope
           accounts={accounts}
@@ -70,38 +70,31 @@ export default function DashboardPage() {
         />
       )}
 
-      <div className="flex flex-col gap-6">
-        {balance !== undefined && baseCurrency && chartQuery.data ? (
-          <>
-            <div
-              className={cn(
-                "transition-opacity",
-                chartQuery.isPlaceholderData && "opacity-50",
-              )}
-            >
-              <TransactionOverview
-                transactions={chartQuery.data.data ?? []}
-                accountId={selectedAccount?.id}
-                balance={balance}
-                baseCurrency={baseCurrency}
-                from={from}
-                to={to}
-              />
-            </div>
+      {balance !== undefined && baseCurrency && chartQuery.data ? (
+        // satu layar: isi yang panjang di scroll di dalam kartunya sendiri
+        <div className="grid gap-4 xl:grid-cols-3 one-screen:min-h-0 one-screen:flex-1 one-screen:grid-rows-[auto_minmax(0,5fr)_minmax(0,6fr)] one-screen:gap-3 one-screen:*:data-[slot=card]:gap-2 one-screen:*:data-[slot=card]:[--card-spacing:--spacing(3)]">
+          <TransactionOverview
+            transactions={chartQuery.data.data ?? []}
+            accountId={selectedAccount?.id}
+            balance={balance}
+            baseCurrency={baseCurrency}
+            from={from}
+            to={to}
+            isUpdating={chartQuery.isPlaceholderData}
+          />
 
-            <BudgetOverview />
+          <TransactionTable
+            accountId={selectedAccount?.id}
+            from={from}
+            to={to}
+            className="min-w-0 xl:col-span-2"
+          />
 
-            <RecentTransactions
-              transactions={chartQuery.data.data ?? []}
-              accountId={selectedAccount?.id}
-              from={from}
-              to={to}
-            />
-          </>
-        ) : (
-          <Skeleton className="h-96" />
-        )}
-      </div>
+          <BudgetOverview />
+        </div>
+      ) : (
+        <Skeleton className="h-96" />
+      )}
     </section>
   );
 }

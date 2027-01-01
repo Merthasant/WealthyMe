@@ -28,17 +28,17 @@ export default function CategoryChart({
 
   return (
     // daftarnya di samping donat kalau kartunya cukup lebar, kalau tidak di bawahnya
-    <div className="flex flex-col items-center gap-6 @md:flex-row @md:gap-10">
+    <div className="flex flex-col items-center gap-6 @md:flex-row @md:gap-10 one-screen:h-full one-screen:flex-row one-screen:gap-4">
       <div className="relative shrink-0">
         {/* total di tengah donat, ditaruh sebelum grafik supaya tooltip di atasnya */}
         <div className="absolute inset-0 flex flex-col items-center justify-center">
           <p className="text-xs text-muted-foreground">Total</p>
-          <p className="text-lg font-semibold">
+          <p className="text-lg font-semibold one-screen:text-sm">
             {formatCompactCurrency(total, currencyCode)}
           </p>
         </div>
 
-        <ChartContainer config={chartConfig} className="aspect-square h-52">
+        <ChartContainer config={chartConfig} className="aspect-square h-52 one-screen:h-[min(100cqh,38cqw)]">
           <PieChart>
             <ChartTooltip
               content={({ active, payload }) => {
@@ -75,7 +75,7 @@ export default function CategoryChart({
         </ChartContainer>
       </div>
 
-      <ul className="flex w-full min-w-0 flex-col gap-3 text-sm">
+      <ul className="flex w-full min-w-0 flex-col gap-3 text-sm one-screen:max-h-full one-screen:gap-1.5 one-screen:overflow-y-auto one-screen:text-xs">
         {data.map((item) => (
           <li key={item.id} className="flex items-center gap-2">
             <span
@@ -86,7 +86,8 @@ export default function CategoryChart({
             <span className="ms-auto text-muted-foreground tabular-nums">
               {formatPercent(item.amount, total)}
             </span>
-            <span className="min-w-24 text-right font-medium tabular-nums">
+            {/* di kartu yang sempit cukup persennya, jumlahnya ada di tooltip */}
+            <span className="min-w-24 text-right one-screen:hidden one-screen:min-w-20 one-screen:@sm:inline font-medium tabular-nums">
               {formatCurrency(item.amount, currencyCode)}
             </span>
           </li>

@@ -21,6 +21,7 @@ export type Transactions = {
     Categories,
     "id" | "name" | "iconName" | "colorName"
   > | null;
+  account: { id: string; name: string };
   type: TransactionType;
   transactionAt: number;
   note: string | null;
@@ -31,19 +32,12 @@ export type Transactions = {
   updatedAt: number;
 };
 
-// data untuk grafik dan transaksi terakhir di dashboard, urut dari yang paling lama
+// data untuk grafik, urut dari yang paling lama
 export type ChartTransaction = Pick<
   Transactions,
-  | "id"
-  | "note"
-  | "amount"
-  | "amountInIdr"
-  | "type"
-  | "currencyCode"
-  | "transactionAt"
+  "amount" | "amountInIdr" | "type" | "currencyCode" | "transactionAt"
 > & {
-  category: Pick<Categories, "id" | "name" | "iconName" | "colorName"> | null;
-  account: { id: string; name: string };
+  category: Pick<Categories, "id" | "name" | "colorName"> | null;
 };
 
 // yang dikirim ke backend
@@ -62,8 +56,9 @@ export type UpdateTransactionDTO = Partial<CreateTransactionDTO>;
 
 // transaction selalu milik satu account, jadi backend butuh keduanya
 export type TransactionIds = { transactionId: string; accountId: string };
+// tanpa accountId artinya transaksi dari semua account
 export type TransactionListParams = TransactionOptionParams & {
-  accountId: string;
+  accountId?: string;
 };
 
 // tanpa accountId artinya transaksi dari semua account

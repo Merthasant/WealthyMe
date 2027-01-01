@@ -369,7 +369,7 @@ Semua endpoint memerlukan query `accountId`, kecuali `/chart`. Kolom **Query** m
 | Method   | Endpoint     | Auth | Query                         | Deskripsi                                       |
 | -------- | ------------ | ---- | ----------------------------- | ----------------------------------------------- |
 | `GET`    | `/`          | 🔒   | `accountId` + `transactionId` | Ambil satu transaksi                            |
-| `GET`    | `/datatable` | 🔒   | `accountId`                   | Ambil transaksi dengan filter, pagination, sort |
+| `GET`    | `/datatable` | 🔒   | `accountId` (opsional)        | Ambil transaksi dengan filter, pagination, sort |
 | `GET`    | `/chart`     | 🔒   | `accountId` (opsional)        | Ambil semua transaksi di rentang tanggal untuk grafik |
 | `POST`   | `/`          | 🔒   | `accountId`                   | Buat transaksi baru (bisa upload receipt)       |
 | `PATCH`  | `/`          | 🔒   | `accountId` + `transactionId` | Update transaksi                                |
@@ -383,6 +383,7 @@ Semua endpoint memerlukan query `accountId`, kecuali `/chart`. Kolom **Query** m
 ?accountId=xxx&type=expense&search=makan&from_date=<unix ms>&to_date=<unix ms>
 &sortBy=transactionAt&sortOrder=desc&page=1&limit=10
 ```
+- `accountId`: kalau kosong, yang diambil adalah transaksi dari semua akun
 - `type`: `income`, `expense`, atau `all` (default)
 - `search` mencari di `note`
 - `tagId` (opsional): hanya transaksi yang punya tag itu
@@ -394,7 +395,7 @@ Semua endpoint memerlukan query `accountId`, kecuali `/chart`. Kolom **Query** m
 ```
 Tanpa `accountId`, yang diambil adalah transaksi dari semua akun.
 
-Setiap transaksi berisi `id`, `note`, `amount`, `amountInIdr`, `type`, `currencyCode`, `transactionAt`, `category` (`id`, `name`, `iconName`, `colorName`, atau `null`), dan `account` (`id`, `name`).
+Setiap transaksi berisi `amount`, `amountInIdr`, `type`, `currencyCode`, `transactionAt`, dan `category` (`id`, `name`, `colorName`, atau `null`).
 
 Datanya tidak dikelompokkan. Pengelompokan per hari, bulan, tahun, atau category dilakukan di frontend.
 

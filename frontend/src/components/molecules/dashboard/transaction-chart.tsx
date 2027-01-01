@@ -6,27 +6,42 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart";
+import type { ChartType } from "@/hooks/use-chart-type";
 import type { CurrencyCode } from "@/lib/types/account.type";
 import { getChartTicks, type ChartItem } from "@/lib/utils/chart-data.utils";
 import {
   formatCompactCurrency,
   formatCurrency,
 } from "@/lib/utils/currency-format.utils";
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import {
+  Area,
+  Bar,
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  XAxis,
+  YAxis,
+} from "recharts";
 
-// nama dan warna setiap batang, dipakai juga oleh legend dan tooltip
+// nama dan warna income dan expense, dipakai juga oleh legend dan tooltip
 const chartConfig = {
   income: { label: "Income", color: "var(--income)" },
   expense: { label: "Expense", color: "var(--expense)" },
 } satisfies ChartConfig;
 
+// urutan di grafik, legend dan tooltip
+const seriesList = ["income", "expense"] as const;
+type SeriesName = (typeof seriesList)[number];
+
 interface TransactionChartProps {
+  type: ChartType;
   data: ChartItem[];
   currencyCode: CurrencyCode;
 }
 
-// grafik batang income dan expense
+// grafik income dan expense, modelnya batang, garis atau area
 export default function TransactionChart({
+  type,
   data,
   currencyCode,
 }: TransactionChartProps) {
@@ -35,8 +50,13 @@ export default function TransactionChart({
   );
 
   return (
-    <ChartContainer config={chartConfig} className="mb-3 aspect-auto h-72 w-full xl:h-96">
-      <BarChart data={data} barGap={2}>
+    <ChartContainer
+      config={chartConfig}
+      // satu layar: tingginya mengisi sisa kartu
+      className="mb-3 aspect-auto h-72 w-full one-screen:mb-1 one-screen:h-auto one-screen:min-h-32 one-screen:flex-1"
+    >
+      {/* ComposedChart bisa berisi Bar, Line maupun Area */}
+      <ComposedChart data={data} barGap={2}>
         <CartesianGrid vertical={false} />
         <XAxis
           dataKey="label"
@@ -63,38 +83,72 @@ export default function TransactionChart({
               labelFormatter={(_, payload) => payload[0]?.payload.title}
               formatter={(amount, name) => (
                 <TooltipRow
-                  name={name as keyof typeof chartConfig}
+                  name={name as SeriesName}
                   value={formatCurrency(Number(amount), currencyCode)}
                 />
               )}
             />
           }
         />
-        {/* itemSorter null: urutannya sama dengan Bar di bawah, bukan abjad */}
+        {/* itemSorter null: urutannya sama dengan seriesList, bukan abjad */}
         <ChartLegend
           verticalAlign="top"
           itemSorter={null}
           content={<ChartLegendContent className="justify-start" />}
         />
-        <Bar
-          dataKey="income"
-          fill="var(--color-income)"
-          radius={[4, 4, 0, 0]}
-          maxBarSize={24}
-        />
-        <Bar
-          dataKey="expense"
-          fill="var(--color-expense)"
-          radius={[4, 4, 0, 0]}
-          maxBarSize={24}
-        />
-      </BarChart>
+        {seriesList.map((name) => renderSeries(type, name, data.length === 1))}
+      </ComposedChart>
     </ChartContainer>
   );
 }
 
+// isOnePoint: garis butuh minimal 2 titik, jadi 1 titik digambar sebagai bulatan
+const renderSeries = (
+  type: ChartType,
+  name: SeriesName,
+  isOnePoint: boolean,
+) => {
+  const color = `var(--color-${name})`;
+
+  if (type === "bar")
+    return (
+      <Bar
+        key={name}
+        dataKey={name}
+        fill={color}
+        radius={[4, 4, 0, 0]}
+        maxBarSize={24}
+      />
+    );
+
+  if (type === "line")
+    return (
+      <Line
+        key={name}
+        dataKey={name}
+        type="monotone"
+        stroke={color}
+        strokeWidth={2}
+        dot={isOnePoint}
+      />
+    );
+
+  return (
+    <Area
+      key={name}
+      dataKey={name}
+      type="monotone"
+      stroke={color}
+      strokeWidth={2}
+      fill={color}
+      fillOpacity={0.15}
+      dot={isOnePoint}
+    />
+  );
+};
+
 interface TooltipRowProps {
-  name: keyof typeof chartConfig;
+  name: SeriesName;
   value: string;
 }
 

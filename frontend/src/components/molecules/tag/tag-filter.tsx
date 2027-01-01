@@ -8,6 +8,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useGetAllTag } from "@/lib/queries/tag.query";
+import { cn } from "@/lib/utils";
 import { useUpdateSearchParams } from "@/lib/utils/set-params.utils";
 
 // nilai untuk pilihan "all"
@@ -15,10 +16,12 @@ const ALL = "all";
 
 interface TagFilterProps {
   tagId?: string;
+  // tanpa label yang terlihat, untuk tempat yang sempit
+  compact?: boolean;
 }
 
 // filter transaction berdasarkan satu tag, disimpan di URL seperti filter lainnya
-export default function TagFilter({ tagId }: TagFilterProps) {
+export default function TagFilter({ tagId, compact = false }: TagFilterProps) {
   const updateParams = useUpdateSearchParams();
 
   // get all tags untuk pilihan tag
@@ -37,8 +40,13 @@ export default function TagFilter({ tagId }: TagFilterProps) {
   if (tags.length === 0 && !tagId) return null;
 
   return (
-    <div className="flex flex-col gap-2 w-full sm:w-40">
-      <Label htmlFor="transaction-tag" className="text-muted-foreground">
+    <div
+      className={cn("flex flex-col gap-2", compact ? "w-32" : "w-full sm:w-40")}
+    >
+      <Label
+        htmlFor="transaction-tag"
+        className={cn("text-muted-foreground", compact && "sr-only")}
+      >
         Tag
       </Label>
       <Select
@@ -52,7 +60,7 @@ export default function TagFilter({ tagId }: TagFilterProps) {
         </SelectTrigger>
         <SelectContent position="popper">
           <SelectGroup>
-            <SelectItem value={ALL}>all</SelectItem>
+            <SelectItem value={ALL}>{compact ? "all tags" : "all"}</SelectItem>
             {tags.map((tag) => (
               <SelectItem key={tag.id} value={tag.id}>
                 #{tag.name}

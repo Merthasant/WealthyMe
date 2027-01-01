@@ -34,6 +34,7 @@ const transactionSelect: Prisma.TransactionSelect = {
   note: true,
   currencyCode: true,
   receiptUrl: true,
+  account: { select: { id: true, name: true } },
   transactionTags: {
     select: { tag: { select: { id: true, name: true, colorName: true } } },
     orderBy: { tag: { name: "asc" } },
@@ -165,11 +166,10 @@ const transactionService = {
   // find all for data table
   async findAllForDataTable(
     option: TransactionOptionParams,
-    accountId: string,
+    accountId: string | undefined,
     userId: string,
   ) {
     validationUtils.requiredValue(userId, "user id");
-    validationUtils.requiredValue(accountId, "account id");
     log.info({ option, accountId, userId }, "find transactions for datatable");
 
     return await prisma.$transaction(async (tx) => {
@@ -192,7 +192,7 @@ const transactionService = {
 
       const where: Prisma.TransactionWhereInput = {
         userId,
-        accountId,
+        ...(accountId && { accountId }),
         deletedAt: null,
         transactionAt: { gte: from_date, lte: to_date },
         ...(type !== "all" && { type }),
@@ -245,17 +245,12 @@ const transactionService = {
           ...(type !== "all" && { type }),
         },
         select: {
-          id: true,
-          note: true,
           amount: true,
           amountInIdr: true,
           type: true,
           currencyCode: true,
           transactionAt: true,
-          category: {
-            select: { id: true, name: true, iconName: true, colorName: true },
-          },
-          account: { select: { id: true, name: true } },
+          category: { select: { id: true, name: true, colorName: true } },
         },
         orderBy: [{ transactionAt: "asc" }, { id: "asc" }],
       });

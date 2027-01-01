@@ -10,14 +10,9 @@ import HealthBar from "./health-bar";
 
 interface BudgetCardProps {
   data: Budgets;
-  // di dashboard tombol edit dan hapus tidak ditampilkan
-  hideActions?: boolean;
 }
 
-export default function BudgetCard({
-  data,
-  hideActions = false,
-}: BudgetCardProps) {
+export default function BudgetCard({ data }: BudgetCardProps) {
   return (
     <Card className="h-fit">
       <CardContent className="flex flex-col gap-4">
@@ -35,17 +30,15 @@ export default function BudgetCard({
               {data.category.name}
             </p>
           </div>
-          {!hideActions && (
-            <div className="flex">
-              <EditBudgetBtn data={data} />
-              <DeleteBudgetBtn data={data} />
-            </div>
-          )}
+          <div className="flex">
+            <EditBudgetBtn data={data} />
+            <DeleteBudgetBtn data={data} />
+          </div>
         </div>
 
         <HealthBar data={data} />
 
-        {!hideActions && data.note && (
+        {data.note && (
           <p className="text-sm text-muted-foreground wrap-break-word">
             {data.note}
           </p>

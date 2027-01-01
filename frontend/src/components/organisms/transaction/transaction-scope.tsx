@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/select";
 import type { Accounts } from "@/lib/types/account.type";
 import type { ChildrenProps } from "@/lib/types/components.type";
+import { cn } from "@/lib/utils";
 import { useUpdateSearchParams } from "@/lib/utils/set-params.utils";
 
 // nilai untuk pilihan "All accounts"
@@ -38,11 +39,21 @@ export default function TransactionScope({
   children,
 }: TransactionScopeProps) {
   const updateParams = useUpdateSearchParams();
+  // dashboard harus muat satu layar, jadi labelnya disembunyikan
+  const labelClass = cn(
+    "text-muted-foreground",
+    allowAll && "one-screen:sr-only",
+  );
 
   return (
-    <section className="flex flex-wrap items-end gap-4 py-4">
+    <section
+      className={cn(
+        "flex flex-wrap items-end gap-4 py-4",
+        allowAll && "one-screen:pt-0 one-screen:pb-3",
+      )}
+    >
       <div className="flex flex-col gap-2 w-full sm:w-56">
-        <Label htmlFor="transaction-account" className="text-muted-foreground">
+        <Label htmlFor="transaction-account" className={labelClass}>
           Account
         </Label>
         <Select
@@ -68,7 +79,7 @@ export default function TransactionScope({
       </div>
 
       <div className="flex flex-col gap-2 w-full sm:w-auto">
-        <Label htmlFor="transaction-dates" className="text-muted-foreground">
+        <Label htmlFor="transaction-dates" className={labelClass}>
           Dates
         </Label>
         <DateRangePicker

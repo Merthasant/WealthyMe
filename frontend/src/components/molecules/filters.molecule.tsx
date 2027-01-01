@@ -1,5 +1,4 @@
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -13,9 +12,8 @@ import type { ChildrenProps } from "@/lib/types/components.type";
 import type { SortOrderParam } from "@/lib/types/options-param";
 import { cn } from "@/lib/utils";
 import { useUpdateSearchParams } from "@/lib/utils/set-params.utils";
-import { ArrowDown, ArrowUp, Search } from "lucide-react";
-import { useState } from "react";
-import { useDebouncedCallback } from "use-debounce";
+import { ArrowDown, ArrowUp } from "lucide-react";
+import SearchInput from "./search-input.molecule";
 
 type FilterOption = { value: string; label: string };
 
@@ -44,17 +42,6 @@ export default function Filters({
 }: FiltersProps) {
   const updateParams = useUpdateSearchParams();
 
-  // search di state juga, supaya ketikan langsung tampil sebelum URL diupdate
-  const [searchState, setSearchState] = useState<string>(search);
-  const updateSearchParam = useDebouncedCallback((value: string) => {
-    updateParams({ search: value, page: null });
-  }, 500);
-
-  const handleSearch = (value: string) => {
-    setSearchState(value);
-    updateSearchParam(value);
-  };
-
   const handleSortOrder = () => {
     updateParams({
       sortOrder: sortOrder === "asc" ? "desc" : "asc",
@@ -68,14 +55,10 @@ export default function Filters({
         <Label htmlFor="filter-search" className="text-muted-foreground">
           Search
         </Label>
-        <Input
-          placeholder={searchPlaceholder}
-          type="search"
+        <SearchInput
           id="filter-search"
-          iconPosition="in"
-          icon={<Search className="text-muted-foreground" />}
-          value={searchState}
-          onChange={(e) => handleSearch(e.target.value)}
+          search={search}
+          placeholder={searchPlaceholder}
         />
       </div>
 
@@ -131,15 +114,23 @@ export default function Filters({
 
 interface FilterSelectProps {
   id: string;
+  // diisi kalau tidak punya Label
+  ariaLabel?: string;
   value: string;
   options: FilterOption[];
   onChange: (value: string) => void;
 }
 
-const FilterSelect = ({ id, value, options, onChange }: FilterSelectProps) => {
+export const FilterSelect = ({
+  id,
+  ariaLabel,
+  value,
+  options,
+  onChange,
+}: FilterSelectProps) => {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className="w-full" id={id}>
+      <SelectTrigger className="w-full" id={id} aria-label={ariaLabel}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent position="popper">

@@ -8,6 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 import { useUpdateSearchParams } from "@/lib/utils/set-params.utils";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -15,6 +16,7 @@ interface PaginationProps {
   page: number;
   limit: number;
   totalPages: number;
+  className?: string;
 }
 
 // page dan limit disimpan di URL
@@ -22,11 +24,12 @@ export default function Pagination({
   page,
   limit,
   totalPages,
+  className,
 }: PaginationProps) {
   const updateParams = useUpdateSearchParams();
 
   return (
-    <div className="flex items-center py-4">
+    <div className={cn("flex items-center py-4", className)}>
       <div className="flex items-center gap-4">
         <Button
           type="button"
@@ -67,7 +70,9 @@ export default function Pagination({
             </SelectGroup>
           </SelectContent>
         </Select>
-        <p className="text-muted-foreground text-sm">entries per page</p>
+        <p className="hidden sm:block text-muted-foreground text-sm">
+          entries per page
+        </p>
       </span>
     </div>
   );
