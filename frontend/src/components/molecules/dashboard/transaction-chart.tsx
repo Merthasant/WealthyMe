@@ -1,24 +1,31 @@
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "@/components/ui/chart";
 import type { CurrencyCode } from "@/lib/types/account.type";
 import { getChartTicks, type ChartItem } from "@/lib/utils/chart-data.utils";
 import {
   formatCompactCurrency,
   formatCurrency,
 } from "@/lib/utils/currency-format.utils";
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
-const MAX_LABELS = 6; // tulisan di bawah grafik, supaya tidak bertumpuk
+// nama dan warna setiap batang, dipakai juga oleh legend dan tooltip
+const chartConfig = {
+  income: { label: "Income", color: "var(--income)" },
+  expense: { label: "Expense", color: "var(--expense)" },
+} satisfies ChartConfig;
 
 interface TransactionChartProps {
   data: ChartItem[];
   currencyCode: CurrencyCode;
 }
 
-// grafik batang income dan expense, dibuat dari div biasa tanpa library
+// grafik batang income dan expense
 export default function TransactionChart({
   data,
   currencyCode,
@@ -26,109 +33,80 @@ export default function TransactionChart({
   const ticks = getChartTicks(
     Math.max(...data.flatMap((item) => [item.income, item.expense])),
   );
-  const top = ticks[ticks.length - 1];
-  const labelEvery = Math.ceil(data.length / MAX_LABELS);
-
-  const toPercent = (amount: number) => `${(amount / top) * 100}%`;
 
   return (
-    <TooltipProvider>
-      {/* keterangan warna */}
-      <div className="flex gap-4 text-xs text-muted-foreground">
-        <Legend colorClass="bg-income" label="Income" />
-        <Legend colorClass="bg-expense" label="Expense" />
-      </div>
-
-      <div className="mt-5 mb-7 flex gap-2">
-        {/* angka di kiri, yang terpanjang menentukan lebarnya */}
-        <div className="flex h-64 flex-col-reverse justify-between text-right text-xs text-muted-foreground tabular-nums">
-          {ticks.map((tick) => (
-            <span key={tick} className="flex h-0 items-center justify-end">
-              {formatCompactCurrency(tick, currencyCode)}
-            </span>
-          ))}
-        </div>
-
-        <div className="relative h-64 min-w-0 flex-1">
-          {/* garis mendatar */}
-          {ticks.map((tick) => (
-            <div
-              key={tick}
-              className="absolute inset-x-0 border-t"
-              style={{ bottom: toPercent(tick) }}
+    <ChartContainer config={chartConfig} className="mb-3 aspect-auto h-72 w-full">
+      <BarChart data={data} barGap={2}>
+        <CartesianGrid vertical={false} />
+        <XAxis
+          dataKey="label"
+          tickLine={false}
+          axisLine={false}
+          tickMargin={8}
+          interval="equidistantPreserveStart"
+          minTickGap={24}
+        />
+        {/* amount dalam satuan terkecil, jadi angkanya di format dulu */}
+        <YAxis
+          width="auto"
+          ticks={ticks}
+          domain={[0, ticks[ticks.length - 1]]}
+          tickLine={false}
+          axisLine={false}
+          tickFormatter={(amount: number) =>
+            formatCompactCurrency(amount, currencyCode)
+          }
+        />
+        <ChartTooltip
+          content={
+            <ChartTooltipContent
+              labelFormatter={(_, payload) => payload[0]?.payload.title}
+              formatter={(amount, name) => (
+                <TooltipRow
+                  name={name as keyof typeof chartConfig}
+                  value={formatCurrency(Number(amount), currencyCode)}
+                />
+              )}
             />
-          ))}
-
-          <div className="absolute inset-0 flex">
-            {data.map((item, index) => (
-              <Tooltip key={item.key}>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label={`${item.title}: income ${formatCurrency(item.income, currencyCode)}, expense ${formatCurrency(item.expense, currencyCode)}`}
-                    className="relative flex h-full min-w-0 flex-1 items-end justify-center gap-0.5 rounded-sm outline-none hover:bg-foreground/5 focus-visible:bg-foreground/10"
-                  >
-                    <span
-                      className="w-2/5 max-w-6 rounded-t-[4px] bg-income"
-                      style={{ height: toPercent(item.income) }}
-                    />
-                    <span
-                      className="w-2/5 max-w-6 rounded-t-[4px] bg-expense"
-                      style={{ height: toPercent(item.expense) }}
-                    />
-                    {index % labelEvery === 0 && (
-                      <span className="absolute top-full left-1/2 mt-2 -translate-x-1/2 text-xs whitespace-nowrap text-muted-foreground">
-                        {item.label}
-                      </span>
-                    )}
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent className="flex-col items-start">
-                  <p>{item.title}</p>
-                  <TooltipRow
-                    colorClass="bg-income"
-                    label="Income"
-                    value={formatCurrency(item.income, currencyCode)}
-                  />
-                  <TooltipRow
-                    colorClass="bg-expense"
-                    label="Expense"
-                    value={formatCurrency(item.expense, currencyCode)}
-                  />
-                </TooltipContent>
-              </Tooltip>
-            ))}
-          </div>
-        </div>
-      </div>
-    </TooltipProvider>
+          }
+        />
+        {/* itemSorter null: urutannya sama dengan Bar di bawah, bukan abjad */}
+        <ChartLegend
+          verticalAlign="top"
+          itemSorter={null}
+          content={<ChartLegendContent className="justify-start" />}
+        />
+        <Bar
+          dataKey="income"
+          fill="var(--color-income)"
+          radius={[4, 4, 0, 0]}
+          maxBarSize={24}
+        />
+        <Bar
+          dataKey="expense"
+          fill="var(--color-expense)"
+          radius={[4, 4, 0, 0]}
+          maxBarSize={24}
+        />
+      </BarChart>
+    </ChartContainer>
   );
 }
 
-interface LegendProps {
-  colorClass: string;
-  label: string;
+interface TooltipRowProps {
+  name: keyof typeof chartConfig;
+  value: string;
 }
 
-const Legend = ({ colorClass, label }: LegendProps) => {
+const TooltipRow = ({ name, value }: TooltipRowProps) => {
   return (
-    <span className="flex items-center gap-1.5">
-      <span className={`size-2.5 rounded-[3px] ${colorClass}`} />
-      {label}
-    </span>
-  );
-};
-
-const TooltipRow = ({
-  colorClass,
-  label,
-  value,
-}: LegendProps & { value: string }) => {
-  return (
-    <p className="flex items-center gap-1.5">
-      <span className={`h-0.5 w-3 ${colorClass}`} />
-      <span className="font-bold">{value}</span>
-      {label}
-    </p>
+    <div className="flex flex-1 items-center gap-2">
+      <span
+        className="size-2.5 rounded-[2px]"
+        style={{ backgroundColor: chartConfig[name].color }}
+      />
+      <span className="text-muted-foreground">{chartConfig[name].label}</span>
+      <span className="ms-auto font-medium tabular-nums">{value}</span>
+    </div>
   );
 };
