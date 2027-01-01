@@ -42,8 +42,13 @@ export default function TransactionDataContainer({
           <TableRow>
             <TableHead>Category</TableHead>
             <TableHead className="hidden sm:table-cell">Date</TableHead>
-            <TableHead className="text-right">Amount</TableHead>
-            <TableHead className="text-right">Actions</TableHead>
+            <TableHead className="hidden sm:table-cell text-right">
+              Amount
+            </TableHead>
+            <TableHead className="text-right">
+              <span className="sm:hidden">Amount</span>
+              <span className="hidden sm:inline">Actions</span>
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

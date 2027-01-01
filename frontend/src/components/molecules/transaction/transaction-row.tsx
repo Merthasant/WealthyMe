@@ -25,6 +25,8 @@ export default function TransactionRow({
 }: TransactionRowProps) {
   const { category } = data;
   const isIncome = data.type === "income";
+  const amount = `${isIncome ? "+" : "-"}${formatCurrency(data.amount, data.currencyCode)}`;
+  const amountColor = isIncome && "text-green-700 dark:text-green-400";
   const date = format(new Date(data.transactionAt), "d MMM yyyy, HH:mm");
 
   return (
@@ -57,7 +59,7 @@ export default function TransactionRow({
               </div>
             )}
             {/* di mobile kolom date disembunyikan */}
-            <p className="text-muted-foreground sm:hidden">{date}</p>
+            <p className="text-muted-foreground truncate sm:hidden">{date}</p>
           </div>
         </div>
       </TableCell>
@@ -66,14 +68,22 @@ export default function TransactionRow({
       </TableCell>
       <TableCell
         className={cn(
-          "text-right text-sm font-bold tabular-nums",
-          isIncome && "text-green-700 dark:text-green-400",
+          "hidden sm:table-cell text-right text-sm font-bold tabular-nums",
+          amountColor,
         )}
       >
-        {isIncome ? "+" : "-"}
-        {formatCurrency(data.amount, data.currencyCode)}
+        {amount}
       </TableCell>
       <TableCell>
+        {/* di mobile kolom amount disembunyikan, angkanya di atas tombol */}
+        <p
+          className={cn(
+            "text-right text-sm font-bold tabular-nums sm:hidden",
+            amountColor,
+          )}
+        >
+          {amount}
+        </p>
         <div className="flex justify-end">
           {data.receiptUrl && (
             <Button variant={"ghost"} size={"icon-lg"} asChild>
