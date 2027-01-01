@@ -35,6 +35,7 @@ export const transactionOptionSchema = baseOptionSchema.extend({
   from_date: z.coerce.number().int().optional(),
   to_date: z.coerce.number().int().optional(),
   accountId: z.string().optional(),
+  tagId: z.string().optional(),
 });
 
 export const transactionChartOptionSchema = transactionOptionSchema.pick({

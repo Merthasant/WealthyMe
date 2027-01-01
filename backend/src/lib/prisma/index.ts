@@ -64,7 +64,7 @@ const prisma = new PrismaClient({ adapter }).$extends({
 // tipe untuk function yang dipanggil di dalam prisma.$transaction, bisa diisi prisma atau tx
 export type PrismaTx = Pick<
   typeof prisma,
-  "user" | "category" | "refreshToken" | "transaction" | "budget"
+  "user" | "category" | "refreshToken" | "transaction" | "budget" | "tag"
 >;
 
 export { prisma };

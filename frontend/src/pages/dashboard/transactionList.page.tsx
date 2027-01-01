@@ -1,5 +1,6 @@
 import NoAccount from "@/components/molecules/account/no-account";
 import Pagination from "@/components/molecules/pagination.molecule";
+import TagFilter from "@/components/molecules/tag/tag-filter";
 import UndoDelete from "@/components/molecules/transaction/undo-delete";
 import TransactionDataContainer from "@/components/organisms/transaction/transaction-data-container";
 import TransactionFilters from "@/components/organisms/transaction/transaction-filters";
@@ -31,6 +32,7 @@ export default function TransactionListPage() {
   const sortBy = getTransactionSortByParam(searchParams, "transactionAt");
   const sortOrder = getSortOrderParam(searchParams, "desc");
   const type = getCategoryTypeParam(searchParams, "all");
+  const tagId = searchParams.get("tagId") ?? undefined;
 
   // account dan rentang tanggal
   const { accountQuery, accounts, selectedAccount, from, to } =
@@ -48,6 +50,7 @@ export default function TransactionListPage() {
     type,
     from_date: toStartOfDay(from),
     to_date: toEndOfDay(to),
+    tagId,
   };
 
   // get all transactions data, menunggu account nya ada dulu
@@ -68,7 +71,9 @@ export default function TransactionListPage() {
             balance={formatCurrency(account.balance, account.currencyCode)}
             from={from}
             to={to}
-          />
+          >
+            <TagFilter tagId={tagId} />
+          </TransactionScope>
           <TransactionFilters optionParams={optionParams} account={account} />
         </>
       )}

@@ -6,6 +6,7 @@ import profileRouter from "@/modules/profile/profile.route.js";
 import categoryRouter from "@/modules/category/category.route.js";
 import transactionRouter from "@/modules/transaction/transaction.route.js";
 import budgetRouter from "@/modules/budget/budget.route.js";
+import tagRouter from "@/modules/tag/tag.route.js";
 
 const router = express.Router();
 
@@ -16,5 +17,6 @@ router.use("/profile", profileRouter);
 router.use("/category", categoryRouter);
 router.use("/transaction", transactionRouter);
 router.use("/budget", budgetRouter);
+router.use("/tag", tagRouter);
 
 export default router;

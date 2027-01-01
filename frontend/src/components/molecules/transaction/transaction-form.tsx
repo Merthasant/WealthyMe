@@ -1,3 +1,4 @@
+import TagInput from "@/components/molecules/tag/tag-input";
 import { Button } from "@/components/ui/button";
 import {
   Field,
@@ -25,8 +26,9 @@ import {
   type TransactionFormOutput,
 } from "@/lib/types/transaction.type";
 import { getCurrencyStep } from "@/lib/utils/currency-format.utils";
+import { addTagName } from "@/lib/utils/tag-name.utils";
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { Link } from "react-router-dom";
 
@@ -52,6 +54,7 @@ export default function TransactionForm({
   onCancel,
 }: TransactionFormProps) {
   const isMobile = useIsMobile();
+  const [tagText, setTagText] = useState<string>("");
 
   const form = useForm<TransactionFormInput, unknown, TransactionFormOutput>({
     resolver: zodResolver(transactionFormSchema),
@@ -82,7 +85,10 @@ export default function TransactionForm({
   return (
     <form
       className="p-4 overflow-y-auto max-h-[75vh]"
-      onSubmit={form.handleSubmit((data) => onSubmit(data))}
+      onSubmit={form.handleSubmit((data) =>
+        // tag yang belum di Enter tetap ikut disimpan
+        onSubmit({ ...data, tags: addTagName(data.tags, tagText) }),
+      )}
     >
       <FieldSet>
         <FieldGroup>
@@ -237,6 +243,25 @@ export default function TransactionForm({
                 {fieldState.invalid && (
                   <FieldError errors={[fieldState.error]} />
                 )}
+              </Field>
+            )}
+          />
+
+          <Controller
+            control={form.control}
+            name="tags"
+            render={({ field }) => (
+              <Field>
+                <FieldLabel htmlFor="transaction-tags">
+                  Tags (optional)
+                </FieldLabel>
+                <TagInput
+                  id="transaction-tags"
+                  value={field.value}
+                  onChange={field.onChange}
+                  text={tagText}
+                  onTextChange={setTagText}
+                />
               </Field>
             )}
           />

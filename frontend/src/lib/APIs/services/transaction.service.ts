@@ -23,6 +23,7 @@ const toTransactionFormData = (dto: UpdateTransactionDTO) =>
     ...dto,
     amount: dto.amount?.toString(),
     transactionAt: dto.transactionAt?.toString(),
+    tags: dto.tags?.join(","),
   });
 
 // get all transactions

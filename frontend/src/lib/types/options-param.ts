@@ -52,6 +52,7 @@ export const transactionOptionSchema = baseOptionSchema.extend({
   type: z.enum(["income", "expense", "all"]).default("all"),
   from_date: z.number().optional(),
   to_date: z.number().optional(),
+  tagId: z.string().optional(),
 });
 
 export const transactionChartOptionSchema = transactionOptionSchema.pick({

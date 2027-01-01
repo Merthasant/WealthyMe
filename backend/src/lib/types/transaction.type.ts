@@ -1,4 +1,5 @@
 import z from "zod";
+import { transactionTagsSchema } from "./tag.type";
 
 // dibatasi supaya hasil konversi ke IDR tetap aman dikirim sebagai number di json
 const maxAmount = 9_000_000_000_000n;
@@ -26,6 +27,7 @@ export const createTransactionSchema = z.object({
     .optional(),
   receiptUrl: z.string().optional(),
   receiptPublicId: z.string().optional(),
+  tags: transactionTagsSchema.optional(),
 });
 
 export const updateTransactionSchema = createTransactionSchema.partial();

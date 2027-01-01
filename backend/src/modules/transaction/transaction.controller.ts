@@ -111,8 +111,15 @@ const transactionController = {
     const { accountId } = req.validatedQuery as TransactionIdQuery;
     if (!accountId)
       return responseUtils.error(res, 400, "account id is required!");
-    const { amount, categoryId, type, currencyCode, note, transactionAt } =
-      req.validatedBody as CreateTransactionDTO;
+    const {
+      amount,
+      categoryId,
+      type,
+      currencyCode,
+      note,
+      transactionAt,
+      tags,
+    } = req.validatedBody as CreateTransactionDTO;
 
     if (!amount || !categoryId || !transactionAt || !type || !currencyCode)
       return responseUtils.error(res, 400, "all data required!");
@@ -139,6 +146,7 @@ const transactionController = {
           note,
           receiptUrl,
           receiptPublicId,
+          tags,
         },
         accountId,
         userId,
@@ -171,8 +179,15 @@ const transactionController = {
       );
     }
 
-    const { amount, categoryId, note, transactionAt, type, currencyCode } =
-      req.validatedBody as UpdateTransactionDTO;
+    const {
+      amount,
+      categoryId,
+      note,
+      transactionAt,
+      type,
+      currencyCode,
+      tags,
+    } = req.validatedBody as UpdateTransactionDTO;
 
     const file = req.file;
 
@@ -180,6 +195,7 @@ const transactionController = {
       !amount &&
       !categoryId &&
       note === undefined &&
+      tags === undefined &&
       !file &&
       !transactionAt &&
       !type &&
@@ -214,6 +230,7 @@ const transactionController = {
           currencyCode,
           transactionAt,
           type,
+          tags,
         },
         id,
         accountId,

@@ -18,6 +18,7 @@ import { getLastWeekRange } from "@/lib/utils/date.utils";
 import { BadRequestError, NotFoundError } from "@/lib/utils/error.utils";
 import { createLogger } from "@/lib/utils/log.utils";
 import validationUtils from "@/lib/utils/validation.utils";
+import { findOrCreateTags } from "@/modules/tag/tag.service";
 
 const log = createLogger({ service: "transaction-service" });
 
@@ -33,6 +34,10 @@ const transactionSelect: Prisma.TransactionSelect = {
   note: true,
   currencyCode: true,
   receiptUrl: true,
+  transactionTags: {
+    select: { tag: { select: { id: true, name: true, colorName: true } } },
+    orderBy: { tag: { name: "asc" } },
+  },
   createdAt: true,
   updatedAt: true,
 };
@@ -180,6 +185,7 @@ const transactionService = {
         sortOrder = "asc",
         from_date = oneWeekAgo,
         to_date = now,
+        tagId,
       } = option;
 
       const skip = (page - 1) * limit;
@@ -193,6 +199,7 @@ const transactionService = {
         ...(search && {
           note: { contains: search, mode: "insensitive" },
         }),
+        ...(tagId && { transactionTags: { some: { tagId } } }),
       };
 
       // currency tiap transaction bisa berbeda, jadi sort amount memakai nilai IDR nya
@@ -319,12 +326,17 @@ const transactionService = {
       // validation category
       await validateCategory(tx, dto.categoryId, dto.type, userId);
 
+      // tag dikirim berupa nama, yang disimpan id nya
+      const { tags = [], ...data } = dto;
+      const tagIds = await findOrCreateTags(tx, tags, userId);
+
       return await tx.transaction.create({
         data: {
-          ...dto,
+          ...data,
           amountInIdr: toIdr(dto.amount, dto.currencyCode),
           accountId: accountData.id,
           userId: userData.id,
+          transactionTags: { create: tagIds.map((tagId) => ({ tagId })) },
         },
         select: transactionSelect,
       });
@@ -381,6 +393,15 @@ const transactionService = {
           dto.amount ?? transactionData.amount,
           dto.currencyCode ?? transactionData.currencyCode,
         );
+
+      // tag lama dilepas semua, lalu dipasang yang baru
+      if (dto.tags !== undefined) {
+        const tagIds = await findOrCreateTags(tx, dto.tags, userId);
+        container.transactionTags = {
+          deleteMany: {},
+          create: tagIds.map((tagId) => ({ tagId })),
+        };
+      }
 
       const updated = await tx.transaction.update({
         where: { id: transactionData.id },

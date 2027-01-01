@@ -1,5 +1,6 @@
 import type { NavMainType } from "@/lib/types/dashboard.type";
 import {
+  Hash,
   History,
   LayoutDashboard,
   PiggyBank,
@@ -15,6 +16,7 @@ export const navMenu: NavMainType = [
   { title: "Transactions", url: "/dashboard/transactions", icon: History },
   { title: "Accounts", url: "/dashboard/accounts", icon: Wallet },
   { title: "Categories", url: "/dashboard/categories", icon: Tags },
+  { title: "Tags", url: "/dashboard/tags", icon: Hash },
   { title: "Budgets", url: "/dashboard/budgets", icon: PiggyBank },
   { title: "Profile", url: "/dashboard/profile", icon: User },
 ];

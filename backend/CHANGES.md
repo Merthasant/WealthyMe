@@ -67,7 +67,7 @@ Saldo disimpan di tabel `account`, sehingga setiap create, update, delete, dan r
 | `category`      | Ditambah `iconName` dan `colorName`. `userId` wajib. Nama unik untuk setiap user                            |
 | `transaction`   | Ditambah `userId`, `amountInIdr`, dan `pairTransactionId`. `categoryId` boleh kosong                        |
 | `budget`        | **Baru.** Batas pengeluaran per category, berulang setiap bulan                                             |
-| `tag`, `transaction_tag` | **Baru**, belum punya module                                                                       |
+| `tag`, `transaction_tag` | **Baru.** Label bebas untuk transaksi, seperti hashtag                                             |
 
 ### Alasan di baliknya
 - **`BigInt` dengan satuan terkecil.** $2.50 disimpan sebagai `250` dan Rp15.000 sebagai `15000`. Tidak ada desimal, jadi tidak ada salah pembulatan saat dijumlahkan.
@@ -247,6 +247,15 @@ const transactionData = await findOwnedTransaction(tx, id, accountId, userId);
 
 ---
 
+## 🔖 Tag (baru, 1 Januari 2027)
+
+- **Category tetap wajib, tag hanya tambahan.** Satu transaksi hanya punya satu category, tetapi bisa punya sampai 10 tag.
+- **Dikirim berupa nama, bukan id.** Tag yang belum ada dibuat otomatis oleh `findOrCreateTags`, jadi client tidak perlu membuatnya dulu.
+- **Dilepas otomatis.** Migrasi `20270101120000_tag_dilepas_otomatis` mengganti `Restrict` menjadi `Cascade`. Tanpa itu, akun yang transaksinya punya tag tidak bisa dihapus.
+- **Total per tag dalam rupiah.** Kalau satu transaksi punya dua tag, nilainya dihitung di keduanya, jadi total semua tag bisa lebih besar dari total pengeluaran.
+
+---
+
 ## 🧰 Bagian Bersama
 
 - **`createdAt` dan `updatedAt`.** Dulu waktu hanya diambil sekali saat server menyala, jadi semua data mendapat jam yang sama. Sekarang diambil di setiap query.
@@ -297,7 +306,6 @@ Beberapa bagian dokumen sudah berbeda dengan kode sejak awal, dan sekarang ikut 
 
 **Sudah ada di database, belum punya module**
 - Transfer antar akun (`transfer_in`, `transfer_out`, `pairTransactionId`).
-- Tag. Catatan untuk nanti: relasi `transaction_tag` memakai `Restrict`, jadi transaksi atau akun yang transaksinya punya tag tidak bisa dihapus permanen sebelum tag-nya dilepas.
 
 **Fitur**
 - Daftar transaksi yang sudah dihapus. Restore dan hapus permanen ada, tetapi isinya tidak bisa dilihat.

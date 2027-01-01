@@ -66,6 +66,7 @@ export default function CreateTransactionBtn({
           categoryId: "",
           currencyCode: account.currencyCode,
           note: "",
+          tags: [],
         }}
         submitLabel="Create Transaction"
         isPending={createTransactionMutate.isPending}

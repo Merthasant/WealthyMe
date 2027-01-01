@@ -8,6 +8,7 @@ import { getColorClass } from "@/lib/utils/color.utils";
 import { formatCurrency } from "@/lib/utils/currency-format.utils";
 import { format } from "date-fns";
 import { ReceiptText } from "lucide-react";
+import TagBadge from "../tag/tag-badge";
 import DeleteTransactionBtn from "./delete-transaction-btn";
 import EditTransactionBtn from "./edit-transaction-btn";
 
@@ -43,6 +44,17 @@ export default function TransactionRow({
             </p>
             {data.note && (
               <p className="text-muted-foreground truncate">{data.note}</p>
+            )}
+            {data.transactionTags.length > 0 && (
+              <div className="flex flex-wrap gap-1 py-1">
+                {data.transactionTags.map(({ tag }) => (
+                  <TagBadge
+                    key={tag.id}
+                    name={tag.name}
+                    colorName={tag.colorName}
+                  />
+                ))}
+              </div>
             )}
             {/* di mobile kolom date disembunyikan */}
             <p className="text-muted-foreground sm:hidden">{date}</p>

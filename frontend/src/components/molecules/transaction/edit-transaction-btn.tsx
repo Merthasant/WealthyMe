@@ -88,6 +88,7 @@ export default function EditTransactionBtn({
           categoryId: data.category?.id ?? "",
           currencyCode: data.currencyCode,
           note: data.note ?? "",
+          tags: data.transactionTags.map(({ tag }) => tag.name),
         }}
         submitLabel="Save Changes"
         isPending={updateTransactionMutate.isPending}

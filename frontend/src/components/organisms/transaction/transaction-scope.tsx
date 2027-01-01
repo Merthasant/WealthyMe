@@ -9,12 +9,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { Accounts } from "@/lib/types/account.type";
+import type { ChildrenProps } from "@/lib/types/components.type";
 import { useUpdateSearchParams } from "@/lib/utils/set-params.utils";
 
 // nilai untuk pilihan "All accounts"
 const ALL = "all";
 
-interface TransactionScopeProps {
+interface TransactionScopeProps extends Partial<ChildrenProps> {
   accounts: Accounts[];
   // kosong artinya semua account, hanya bisa kalau allowAll
   accountId?: string;
@@ -25,6 +26,7 @@ interface TransactionScopeProps {
 }
 
 // pilih account dan rentang tanggal, disimpan di URL seperti filter lainnya
+// children untuk filter tambahan di sebelah tanggal
 export default function TransactionScope({
   accounts,
   accountId,
@@ -32,6 +34,7 @@ export default function TransactionScope({
   balance,
   from,
   to,
+  children,
 }: TransactionScopeProps) {
   const updateParams = useUpdateSearchParams();
 
@@ -88,6 +91,8 @@ export default function TransactionScope({
           onChange={(e) => updateParams({ to: e.target.value, page: null })}
         />
       </div>
+
+      {children}
 
       <div className="sm:ms-auto sm:text-right">
         <p className="text-muted-foreground text-sm">

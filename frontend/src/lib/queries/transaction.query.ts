@@ -20,15 +20,17 @@ import type {
 } from "../types/transaction.type";
 import { accountQueryKey } from "./account.query";
 import { budgetQueryKey } from "./budget.query";
+import { tagQueryKey } from "./tag.query";
 
 // awalan semua query transaction
 export const transactionQueryKey = ["transaction"];
 
-// balance account dan budget dihitung dari transaction, jadi datanya ikut di refresh
+// balance account, budget dan total tag dihitung dari transaction, jadi datanya ikut di refresh
 export const refreshTransactions = (queryClient: QueryClient) => {
   queryClient.invalidateQueries({ queryKey: transactionQueryKey });
   queryClient.invalidateQueries({ queryKey: accountQueryKey });
   queryClient.invalidateQueries({ queryKey: budgetQueryKey });
+  queryClient.invalidateQueries({ queryKey: tagQueryKey });
 };
 
 // get all transaction

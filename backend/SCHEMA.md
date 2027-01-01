@@ -21,7 +21,7 @@ user
  └── 1 : n ── tag
 ```
 
-> 🚧 `tag`, `transaction_tag`, dan pasangan transfer sudah ada di database, tetapi belum punya endpoint.
+> 🚧 Pasangan transfer sudah ada di database, tetapi belum punya endpoint.
 
 ### Apa yang terjadi saat data dihapus
 
@@ -32,7 +32,7 @@ user
 | `category`    | Transaksinya tetap ada dengan `categoryId` kosong, budget-nya ikut terhapus |
 | `transaction` | Pasangan transfernya tetap ada, `pairTransactionId`-nya dikosongkan    |
 
-Transaksi dan tag yang masih terhubung di `transaction_tag` **tidak bisa dihapus** sebelum hubungannya dilepas (`Restrict`).
+Hubungan di `transaction_tag` dilepas otomatis saat transaksi atau tag-nya dihapus (`Cascade`). Menghapus tag tidak menghapus transaksinya.
 
 ---
 
@@ -157,13 +157,13 @@ Batas pengeluaran untuk satu category, berulang otomatis setiap bulan. Yang suda
 
 ---
 
-#### `tag` & `transaction_tag` 🚧
+#### `tag` & `transaction_tag`
 Label bebas untuk transaksi. Satu transaksi bisa punya banyak tag, dan sebaliknya.
 
 | Tabel             | Field           | Tipe   | Keterangan                                        |
 | ----------------- | --------------- | ------ | ------------------------------------------------- |
 | `tag`             | `id`            | String | UUID, Primary Key                                 |
-| `tag`             | `name`          | String | Nama tag, UNIQUE bersama `userId`                 |
+| `tag`             | `name`          | String | Huruf kecil tanpa `#`, UNIQUE bersama `userId`    |
 | `tag`             | `colorName`     | String | Nama warna untuk tampilan                         |
 | `tag`             | `userId`        | String | FK → `user.id`                                    |
 | `transaction_tag` | `transactionId` | String | FK → `transaction.id`, Primary Key bersama `tagId` |
@@ -192,7 +192,7 @@ Label bebas untuk transaksi. Satu transaksi bisa punya banyak tag, dan sebalikny
 
 ### Query untuk endpoint daftar
 
-Dipakai di `GET /user`, `GET /account`, `GET /category`, `GET /budget`, dan `GET /transaction/datatable`:
+Dipakai di `GET /user`, `GET /account`, `GET /category`, `GET /budget`, `GET /tag`, dan `GET /transaction/datatable`:
 
 | Query       | Nilai                              | Default     |
 | ----------- | ---------------------------------- | ----------- |
@@ -385,6 +385,7 @@ Semua endpoint memerlukan query `accountId`, kecuali `/chart`. Kolom **Query** m
 ```
 - `type`: `income`, `expense`, atau `all` (default)
 - `search` mencari di `note`
+- `tagId` (opsional): hanya transaksi yang punya tag itu
 - `sortBy` tambahan: `transactionAt` (default di endpoint ini) dan `amount`, yang dibandingkan lewat `amountInIdr`
 
 **Query Params — `GET /chart`**
@@ -406,7 +407,10 @@ categoryId    (string UUID, harus milik user dan tipenya sama dengan `type`, req
 transactionAt (number - unix timestamp dalam milidetik, required)
 note          (string, maksimal 255 karakter, opsional)
 currencyCode  (IDR | USD | SGD | EUR, required)
+tags          (nama tag dipisah koma, misal "kantor,liburan", maksimal 10, opsional)
 ```
+- Tag yang belum ada dibuat otomatis.
+- Di `PATCH`, `tags` mengganti semua tag lama. Kirim string kosong untuk melepas semuanya.
 
 **Contoh data transaksi**
 ```json
@@ -420,6 +424,7 @@ currencyCode  (IDR | USD | SGD | EUR, required)
   "transactionAt": 1798700000000,
   "receiptUrl": null,
   "category": { "id": "…", "name": "Makan", "iconName": "utensils", "colorName": "orange" },
+  "transactionTags": [{ "tag": { "id": "…", "name": "kantor", "colorName": "gray" } }],
   "createdAt": 1798700000000,
   "updatedAt": 1798700000000
 }
@@ -460,6 +465,28 @@ Awal dan akhir bulan mengikuti timezone di profile, jadi user harus sudah punya 
 ?search=makan&page=1&limit=10&sortBy=createdAt&sortOrder=desc
 ```
 - `search`: nama budget atau nama kategori
+
+---
+
+### 🔖 Tag — `/api/tag`
+
+| Method   | Endpoint | Auth | Deskripsi                                                            |
+| -------- | -------- | ---- | -------------------------------------------------------------------- |
+| `GET`    | `/`      | 🔒   | Ambil semua tag milik user, beserta pengeluarannya bulan ini         |
+| `POST`   | `/`      | 🔒   | Buat tag. 409 jika namanya sudah dipakai                             |
+| `PATCH`  | `/:id`   | 🔒   | Update tag. 409 jika namanya sudah dipakai                           |
+| `DELETE` | `/:id`   | 🔒   | Hapus tag. Transaksinya tetap ada tanpa tag itu                      |
+
+**Request Body — `POST /`** (di `PATCH` semuanya opsional)
+```json
+{
+  "name": "kantor",
+  "colorName": "blue"
+}
+```
+- `name`: huruf, angka, `-`, dan `_`, maksimal 30 karakter. Selalu disimpan dengan huruf kecil, dan `#` di depan dihapus.
+
+Di `GET /`, setiap tag ditambah `spentInIdr`, yaitu total pengeluaran **bulan ini** dalam rupiah. Bulannya mengikuti timezone di profile, jadi user yang belum punya profile dijawab 404.
 
 ---
 

@@ -10,6 +10,7 @@ import {
   NotFoundError,
 } from "@/lib/utils/error.utils";
 import { createLogger } from "@/lib/utils/log.utils";
+import { findUserTimezone } from "@/lib/utils/timezone.utils";
 import validationUtils from "@/lib/utils/validation.utils";
 
 const budgetSelect = {
@@ -28,22 +29,6 @@ const budgetSelect = {
 } satisfies Prisma.BudgetSelect;
 
 const log = createLogger({ service: "budget-service" });
-
-// validasi user, lalu ambil timezone nya untuk menentukan awal dan akhir bulan
-const findUserTimezone = async (tx: PrismaTx, userId: string) => {
-  const userData = await tx.user.findUnique({
-    where: { id: userId },
-    select: { id: true, profile: { select: { timezone: true } } },
-  });
-  // validation user
-  if (!userData) throw new NotFoundError("user not found!");
-
-  // validation profile
-  if (!userData.profile)
-    throw new NotFoundError("this user don't have a profile!");
-
-  return userData.profile.timezone;
-};
 
 // category harus milik user, khusus expense, dan belum punya budget lain
 const validateCategory = async (

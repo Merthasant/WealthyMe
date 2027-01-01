@@ -2,6 +2,7 @@ import z from "zod";
 import { toMinorUnit } from "../utils/currency-format.utils";
 import { currencyCodeList, type CurrencyCode } from "./account.type";
 import type { Categories } from "./category.type";
+import type { TagLabel } from "./tag.type";
 import type {
   TransactionChartOptionParams,
   TransactionOptionParams,
@@ -25,6 +26,7 @@ export type Transactions = {
   note: string | null;
   currencyCode: CurrencyCode;
   receiptUrl: string | null;
+  transactionTags: { tag: TagLabel }[];
   createdAt: number;
   updatedAt: number;
 };
@@ -44,6 +46,8 @@ export type CreateTransactionDTO = {
   currencyCode: CurrencyCode;
   note: string;
   receipt?: File;
+  // nama tag, yang belum ada dibuatkan oleh backend
+  tags?: string[];
 };
 export type UpdateTransactionDTO = Partial<CreateTransactionDTO>;
 
@@ -84,6 +88,7 @@ export const transactionFormSchema = z
         message: "receipt must be at most 20 MB",
       })
       .optional(),
+    tags: z.array(z.string()),
   })
   .refine((data) => toMinorUnit(data.amount, data.currencyCode) <= maxAmount, {
     message: "amount is too large",
