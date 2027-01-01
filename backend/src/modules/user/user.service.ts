@@ -4,6 +4,7 @@ import { BaseOptionParams } from "@/lib/types/params.type";
 import { CreateUserDTO, UpdateUserDTO } from "@/lib/types/user.type.js";
 import {
   ConflictError,
+  ForbiddenError,
   NotFoundError,
   ValidationError,
 } from "@/lib/utils/error.utils.js";
@@ -178,9 +179,13 @@ const userService = {
   },
 
   // update by id
-  async updateById(id: string, DTO: UpdateUserDTO) {
+  // adminId: id admin yang sedang login
+  async updateById(id: string, DTO: UpdateUserDTO, adminId: string) {
     log.info({ userId: id, DTO }, "Updating user by ID");
     validationUtils.requiredValue(id, "id");
+    // supaya selalu ada minimal satu admin
+    if (id === adminId && DTO.role === "user")
+      throw new ForbiddenError("you can't change your own role!");
     return await prisma.$transaction(async (tx) => {
       const { name, email, password, confPassword, role } = DTO;
       const existingUser = await tx.user.findUnique({
@@ -224,9 +229,13 @@ const userService = {
   },
 
   // delete by id
-  async deleteById(id: string) {
+  // adminId: id admin yang sedang login
+  async deleteById(id: string, adminId: string) {
     log.info({ userId: id }, "Deleting user by ID");
     validationUtils.requiredValue(id, "id");
+    // supaya selalu ada minimal satu admin
+    if (id === adminId)
+      throw new ForbiddenError("you can't delete your own account!");
     return await prisma.$transaction(async (tx) => {
       const existingUser = await tx.user.findUnique({
         where: { id },

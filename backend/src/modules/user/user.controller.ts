@@ -84,18 +84,18 @@ const userController = {
     const id = `${req.params.id}`;
     log.info({ userId: id }, "Fetching user data for update");
     if (!id) return responseUtils.error(res, 400, "id is required!");
+    const adminId = req.userId;
+    if (!adminId) return responseUtils.error(res, 400, "user id is required!");
     const { name, email, password, confPassword, role } =
       req.validatedBody as UpdateUserDTO;
     if (!name && !email && !password && !confPassword && !role)
       return responseUtils.error(res, 400, "one data must be required!");
     try {
-      const dto = await userService.updateById(id, {
-        name,
-        email,
-        password,
-        confPassword,
-        role,
-      });
+      const dto = await userService.updateById(
+        id,
+        { name, email, password, confPassword, role },
+        adminId,
+      );
       log.info({ userData: dto }, "User updated successfully");
       return responseUtils.success(res, 200, "user updated successfully", dto);
     } catch (err) {
@@ -109,8 +109,10 @@ const userController = {
     const id = `${req.params.id}`;
     log.info({ userId: id }, "Fetching user data for deletion");
     if (!id) return responseUtils.error(res, 400, "id is required!");
+    const adminId = req.userId;
+    if (!adminId) return responseUtils.error(res, 400, "user id is required!");
     try {
-      const dto = await userService.deleteById(id);
+      const dto = await userService.deleteById(id, adminId);
       log.info({ userData: dto }, "User deleted successfully");
       return responseUtils.success(res, 200, "user deleted successfully", dto);
     } catch (err) {

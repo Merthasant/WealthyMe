@@ -23,14 +23,35 @@ export const createUserInputSchema = z.object({
 });
 
 export type CreateUserInput = z.infer<typeof createUserInputSchema>;
+export type UpdateUserInput = Partial<CreateUserInput>;
+
+const isPasswordMatch = (data: { password: string; confPassword: string }) =>
+  data.password === data.confPassword;
+
+const passwordMatchError = {
+  message: "Password and confirm password must be the same",
+  path: ["confPassword"],
+};
+
+// form admin untuk membuat user
+export const createUserFormSchema = createUserInputSchema.refine(
+  isPasswordMatch,
+  passwordMatchError,
+);
+
+// form admin untuk edit user, password kosong artinya tidak diganti
+export const editUserFormSchema = createUserInputSchema
+  .extend({
+    password: createUserInputSchema.shape.password.or(z.literal("")),
+    confPassword: z.string(),
+  })
+  .refine(isPasswordMatch, passwordMatchError);
 
 export type User = {
   id: string;
   name: string;
   email: string;
-  role: {
-    name: Role;
-  };
+  role: Role;
   createdAt: number;
   updatedAt: number;
 };

@@ -1,6 +1,9 @@
 import ThemeToggle from "@/components/molecules/theme-toggle.molecule";
 import { AppSidebar } from "@/components/organisms/dashboard/sidebar/app-sidebar";
-import { navMenu } from "@/components/organisms/dashboard/sidebar/nav-menu";
+import {
+  adminNavMenu,
+  navMenu,
+} from "@/components/organisms/dashboard/sidebar/nav-menu";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -20,7 +23,7 @@ import { Link, Outlet, useLocation } from "react-router-dom";
 export default function DashboardLayout() {
   const { pathname } = useLocation();
   // di halaman dashboard sendiri cukup tulisan "Dashboard"
-  const page = navMenu.find(
+  const page = [...navMenu, ...adminNavMenu].find(
     (item) => item.url === pathname && item.url !== "/dashboard",
   );
 

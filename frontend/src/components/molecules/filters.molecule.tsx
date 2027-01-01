@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/select";
 import type { ChildrenProps } from "@/lib/types/components.type";
 import type { SortOrderParam } from "@/lib/types/options-param";
+import { cn } from "@/lib/utils";
 import { useUpdateSearchParams } from "@/lib/utils/set-params.utils";
 import { ArrowDown, ArrowUp, Search } from "lucide-react";
 import { useState } from "react";
@@ -24,8 +25,9 @@ interface FiltersProps extends ChildrenProps {
   sortBy: string;
   sortByOptions: FilterOption[];
   sortOrder: SortOrderParam;
-  type: string;
-  typeOptions: FilterOption[];
+  // tidak diisi kalau datanya tidak punya filter type
+  type?: string;
+  typeOptions?: FilterOption[];
 }
 
 // filter disimpan di URL saja, setiap filter berubah halamannya kembali ke 1
@@ -89,19 +91,28 @@ export default function Filters({
         />
       </div>
 
-      <div className="col-span-5 group-has-data-[collapsible=icon]/sidebar-wrapper:sm:col-span-2 lg:col-span-2">
-        <Label htmlFor="filter-type" className="text-muted-foreground">
-          Filter By Type
-        </Label>
-        <FilterSelect
-          id="filter-type"
-          value={type}
-          options={typeOptions}
-          onChange={(v) => updateParams({ type: v, page: null })}
-        />
-      </div>
+      {type && typeOptions && (
+        <div className="col-span-5 group-has-data-[collapsible=icon]/sidebar-wrapper:sm:col-span-2 lg:col-span-2">
+          <Label htmlFor="filter-type" className="text-muted-foreground">
+            Filter By Type
+          </Label>
+          <FilterSelect
+            id="filter-type"
+            value={type}
+            options={typeOptions}
+            onChange={(v) => updateParams({ type: v, page: null })}
+          />
+        </div>
+      )}
 
-      <div className="col-span-1 place-items-center group-has-data-[collapsible=icon]/sidebar-wrapper:place-items-start lg:place-items-start mt-auto">
+      <div
+        className={cn(
+          "col-span-1 place-items-center group-has-data-[collapsible=icon]/sidebar-wrapper:place-items-start lg:place-items-start mt-auto",
+          // tanpa filter type, kolomnya dilebarkan supaya tombol create tetap di kanan
+          !typeOptions &&
+            "group-has-data-[collapsible=icon]/sidebar-wrapper:sm:col-span-3 lg:col-span-3",
+        )}
+      >
         <Button
           type="button"
           className="bg-primary/20 text-primary"

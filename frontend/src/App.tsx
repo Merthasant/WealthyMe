@@ -10,7 +10,7 @@ import CategoriesPage from "./pages/dashboard/categories.page";
 import ProfilePage from "./pages/dashboard/profile.page";
 import ProtectedRoute from "./routes/protected.route";
 import DashboardPage from "./pages/dashboard/dashboard.page";
-import AdminPage from "./pages/dashboard/admin.page";
+import UsersPage from "./pages/dashboard/users.page";
 import NotFoundPage from "./pages/not-found.page";
 import NavigateSetter from "./setter/navigate.setter";
 import CreateProfilePage from "./pages/onBroading/create-profile.page";
@@ -72,7 +72,7 @@ export default function App() {
 
                   {/* Admin Routes */}
                   <Route element={<AdminRoute />}>
-                    <Route path="admin" element={<AdminPage />} />
+                    <Route path="admin/users" element={<UsersPage />} />
                   </Route>
                 </Route>
               </Route>

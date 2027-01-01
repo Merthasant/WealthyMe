@@ -245,6 +245,8 @@ Dipakai di `GET /user`, `GET /account`, `GET /category`, dan `GET /transaction/d
 ### 👤 User — `/api/user`
 
 > Semua endpoint memerlukan 🔒 + 👑
+>
+> Admin tidak bisa menghapus akunnya sendiri atau mengubah role-nya sendiri menjadi `user` (403), supaya selalu ada minimal satu admin.
 
 | Method   | Endpoint  | Deskripsi                              |
 | -------- | --------- | -------------------------------------- |
@@ -476,7 +478,7 @@ Access token yang habis dijawab `401` dengan pesan `access token is expired!`. F
 | `201` | Created — Resource berhasil dibuat              |
 | `400` | Bad Request — Input tidak valid / format salah, termasuk email atau password salah |
 | `401` | Unauthorized — Tidak terautentikasi atau token tidak berlaku |
-| `403` | Forbidden — Tidak punya akses (bukan admin)     |
+| `403` | Forbidden — Tidak punya akses (bukan admin), atau admin menghapus dirinya sendiri |
 | `404` | Not Found — Resource tidak ditemukan atau milik user lain |
 | `409` | Conflict — Duplikasi data (email, nama kategori, profile) |
 | `500` | Internal Server Error — Error tak terduga       |
